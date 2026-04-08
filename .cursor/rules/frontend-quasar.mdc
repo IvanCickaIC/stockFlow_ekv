@@ -1,0 +1,13 @@
+---
+description: Quasar frontend — Pinia, axios, API separation from UI
+globs: frontend/**/*.{vue,js}
+alwaysApply: false
+---
+
+# Frontend (Quasar)
+
+- Follow the existing Quasar project layout under `frontend/`.
+- Use **Pinia** for shared state when it is an approved dependency; this repo’s `frontend/package.json` may not list Pinia yet — do not add it without approval; until then use existing Vue patterns (props, composables, etc.).
+- Use **axios** for API calls (e.g. boot/axios setup); configure base URL and interceptors in one place.
+- Keep API calls and data mapping out of presentational components when practical: use composables, stores, or dedicated API modules aligned with existing patterns.
+- Do not introduce new client HTTP libraries without approval.
