@@ -34,9 +34,28 @@
           no-data-label="Nema glavnih proizvoda za prikaz"
         >
           <template #body="props">
-            <q-tr :props="props" :class="{ 'first-row-highlight': props.pageIndex === 0 }">
+            <q-tr
+              :props="props"
+              :class="{ 'first-row-highlight': props.pageIndex === 0 }"
+              class="cursor-pointer"
+              @click="toggleExpandedRow(props.row.id)"
+            >
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
                 {{ col.value }}
+              </q-td>
+            </q-tr>
+            <q-tr v-if="sameId(expandedRowId, props.row.id)">
+              <q-td :colspan="props.cols.length">
+                <div v-if="getChildProducts(props.row.id).length">
+                  <div
+                    v-for="child in getChildProducts(props.row.id)"
+                    :key="child.id"
+                    class="q-py-xs"
+                  >
+                    {{ child.sifra }} - {{ formatKomada(child.komada) }}
+                  </div>
+                </div>
+                <div v-else class="text-grey-7">Nema podelemenata</div>
               </q-td>
             </q-tr>
           </template>
@@ -53,6 +72,7 @@ const isLoading = ref(false)
 const errorMessage = ref('')
 const products = ref([])
 const filter = ref('')
+const expandedRowId = ref(null)
 
 const columns = [
   {
@@ -81,6 +101,28 @@ const columns = [
 const mainProducts = computed(() =>
   products.value.filter((product) => product.parent_product_id === null),
 )
+
+function formatKomada(value) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : ''
+}
+
+function normalizeId(value) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : value
+}
+
+function sameId(left, right) {
+  return normalizeId(left) === normalizeId(right)
+}
+
+function getChildProducts(parentId) {
+  return products.value.filter((product) => sameId(product.parent_product_id, parentId))
+}
+
+function toggleExpandedRow(rowId) {
+  expandedRowId.value = sameId(expandedRowId.value, rowId) ? null : normalizeId(rowId)
+}
 
 async function loadProducts() {
   isLoading.value = true
