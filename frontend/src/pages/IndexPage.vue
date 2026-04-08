@@ -56,9 +56,9 @@ const filter = ref('')
 
 const columns = [
   {
-    name: 'id',
-    label: 'ID',
-    field: 'id',
+    name: 'web_id',
+    label: 'web-id',
+    field: 'web_id',
     align: 'left',
     sortable: true,
   },

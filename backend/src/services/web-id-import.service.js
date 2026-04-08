@@ -22,6 +22,7 @@ async function importFromWebId(requestedWebId) {
     await connection.beginTransaction();
 
     const importBatchId = await createImportBatch(connection, {
+      webId: requestedWebId,
       totalItems: products.length,
       mainItems: countMainItems(products)
     });

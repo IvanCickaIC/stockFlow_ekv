@@ -1,4 +1,4 @@
-const LATEST_DB_VERSION = 1;
+const LATEST_DB_VERSION = 2;
 
 const migrations = [
   {
@@ -31,6 +31,16 @@ const migrations = [
           INDEX idx_products_sifra (sifra),
           INDEX idx_products_parent_product_id (parent_product_id)
         )
+      `);
+    }
+  },
+  {
+    version: 2,
+    description: "Add web_id column to import_batches",
+    up: async (connection) => {
+      await connection.query(`
+        ALTER TABLE import_batches
+        ADD COLUMN web_id VARCHAR(255) NULL
       `);
     }
   }
