@@ -71,7 +71,7 @@ const config = {
     name: readRequiredString("DB_NAME")
   },
   webId: {
-    baseUrl: readString("WEB_ID_BASE_URL", "http://localhost:8080"),
+    baseUrl: readString("WEB_ID_BASE_URL"),
     timeoutMs: readNumber("WEB_ID_TIMEOUT_MS", 10000)
   }
 };
