@@ -3,6 +3,9 @@
 Thumbs.db
 .idea/
 .vscode/
+.cursor/
+.gitignore/
+
 
 # Logs
 *.log

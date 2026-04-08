@@ -3,6 +3,8 @@ const express = require("express");
 const { config } = require("./config");
 const { runMigrations } = require("./db/migrations");
 const { dbPool } = require("./db/pool");
+const { importRouter } = require("./routes/import.routes");
+const { productsRouter } = require("./routes/products.routes");
 
 async function createServer() {
   await runMigrations(dbPool);
@@ -14,6 +16,9 @@ async function createServer() {
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
+
+  app.use("/api/web-id", importRouter);
+  app.use("/api/products", productsRouter);
 
   return { app, config };
 }
