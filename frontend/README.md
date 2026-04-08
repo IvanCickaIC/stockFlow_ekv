@@ -1,43 +1,43 @@
-# stockflow-frontend (stockflow)
+# stockFlow Frontend
 
-A Quasar Project
+Frontend deo projekta zasnovan na Quasar + Vue.
 
-## Install the dependencies
+## Svrha
+
+Prikaz proizvoda iz backend API-ja:
+
+- tabela glavnih proizvoda
+- pretraga i osvezavanje
+- prikaz child stavki kroz expand reda
+
+## Pokretanje
+
+Instalacija:
 
 ```bash
-yarn
-# or
 npm install
 ```
 
-### Start the app in development mode (hot-code reloading, error reporting, etc.)
+Dev server:
 
 ```bash
-quasar dev
+npm run dev
 ```
 
-### Lint the files
+Build:
 
 ```bash
-yarn lint
-# or
+npm run build
+```
+
+Lint:
+
+```bash
 npm run lint
 ```
 
-### Format the files
+## API povezivanje
 
-```bash
-yarn format
-# or
-npm run format
-```
-
-### Build the app for production
-
-```bash
-quasar build
-```
-
-### Customize the configuration
-
-See [Configuring quasar.config.js](https://v2.quasar.dev/quasar-cli-vite/quasar-config-js).
+- Frontend koristi `/api/*` rute ka backend-u.
+- U dev okruzenju proxy se podesava kroz `quasar.config.js`.
+- Dodatna dokumentacija: `../docs/README.md`.
