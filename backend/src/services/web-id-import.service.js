@@ -47,7 +47,8 @@ async function importFromWebId(requestedWebId) {
       const createdProductId = await createProduct(connection, {
         ...product,
         importBatchId,
-        parentProductId: product.isMainItem ? null : currentParentId
+        parentProductId: product.isMainItem ? null : currentParentId,
+        webIdOrder: product.isMainItem ? product.webIdOrder : null
       });
 
       if (product.isMainItem) {

@@ -149,6 +149,25 @@
                     />
                   </div>
                 </template>
+                <template v-else-if="col.name === 'cena' && isAdminAuthenticated">
+                  <div class="row q-gutter-xs items-center no-wrap" @click.stop>
+                    <q-input
+                      v-model="priceDraftByProductId[props.row.id]"
+                      dense
+                      outlined
+                      clearable
+                      placeholder="nije napravljena"
+                      style="min-width: 130px"
+                    />
+                    <q-btn
+                      size="sm"
+                      color="primary"
+                      label="Sacuvaj"
+                      :disable="isLoading"
+                      @click.stop="saveProductPrice(props.row.id)"
+                    />
+                  </div>
+                </template>
                 <template v-else>
                   {{ col.value }}
                 </template>
@@ -216,6 +235,7 @@ const errorMessage = ref('')
 const products = ref([])
 const filter = ref('')
 const expandedRowId = ref(null)
+const priceDraftByProductId = ref({})
 const webIdInput = ref('')
 const isImporting = ref(false)
 const importMessage = ref('')
@@ -236,6 +256,25 @@ const baseStockColumns = [
     field: 'web_id',
     align: 'left',
     sortable: true,
+  },
+  {
+    name: 'web_id_order',
+    label: 'Redni broj',
+    field: 'web_id_order',
+    align: 'left',
+    sortable: true,
+    format: (value) => {
+      const parsed = Number(value)
+      return Number.isFinite(parsed) && parsed > 0 ? '#' + Math.trunc(parsed) : ''
+    },
+  },
+  {
+    name: 'cena',
+    label: 'Cena',
+    field: 'cena',
+    align: 'left',
+    sortable: true,
+    format: (value) => formatPrice(value),
   },
   { name: 'sifra', label: 'Sifra', field: 'sifra', align: 'left', sortable: true },
   { name: 'tip', label: 'Tip', field: 'tip', align: 'left', sortable: true },
@@ -309,6 +348,15 @@ function formatKomada(value) {
   return Number.isFinite(parsed) ? Math.trunc(parsed) : ''
 }
 
+function formatPrice(value) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return 'nije napravljena'
+  }
+
+  return parsed.toFixed(2)
+}
+
 function normalizeId(value) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : value
@@ -365,10 +413,51 @@ async function loadProducts() {
 
     const data = await response.json()
     products.value = Array.isArray(data) ? data : []
+    const nextDraft = {}
+    for (const product of products.value) {
+      const parsedPrice = Number(product.cena)
+      nextDraft[product.id] = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice.toFixed(2) : ''
+    }
+    priceDraftByProductId.value = nextDraft
   } catch (error) {
     errorMessage.value = 'Neuspesno ucitavanje proizvoda: ' + error.message
   } finally {
     isLoading.value = false
+  }
+}
+
+async function saveProductPrice(productId) {
+  if (!isAdminAuthenticated.value) {
+    importMessage.value = 'Samo admin moze da menja cenu.'
+    return
+  }
+
+  const rawValue = String(priceDraftByProductId.value[productId] ?? '').trim()
+  const payloadPrice = rawValue === '' ? null : Number(rawValue)
+  if (rawValue !== '' && (!Number.isFinite(payloadPrice) || payloadPrice < 0)) {
+    importMessage.value = 'Cena mora biti broj veci ili jednak nuli.'
+    return
+  }
+
+  importMessage.value = ''
+  try {
+    const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/price', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAdminHeaders(),
+      },
+      body: JSON.stringify({ cena: payloadPrice }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(data?.message || 'HTTP ' + response.status)
+    }
+
+    importMessage.value = 'Cena je uspesno sacuvana.'
+    await loadProducts()
+  } catch (error) {
+    importMessage.value = 'Neuspesno cuvanje cene: ' + error.message
   }
 }
 

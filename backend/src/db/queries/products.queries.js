@@ -2,12 +2,13 @@ const INSERT_PRODUCT = `
   INSERT INTO products (
     import_batch_id,
     parent_product_id,
+    web_id_order,
     sifra,
     tip,
     sirina,
     visina,
     komada
-  ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 const SELECT_PRODUCTS = `
@@ -15,6 +16,8 @@ const SELECT_PRODUCTS = `
     p.id,
     p.import_batch_id,
     ib.web_id,
+    p.web_id_order,
+    p.cena,
     p.parent_product_id,
     p.sifra,
     p.tip,
@@ -67,10 +70,17 @@ const UPDATE_PARENT_PRODUCT = `
   WHERE id = ?
 `;
 
+const UPDATE_PRODUCT_PRICE = `
+  UPDATE products
+  SET cena = ?
+  WHERE id = ?
+`;
+
 module.exports = {
   INSERT_PRODUCT,
   SELECT_PRODUCTS,
   SELECT_MAIN_PRODUCT_FOR_MERGE,
   SELECT_PREVIOUS_MAIN_PRODUCT,
-  UPDATE_PARENT_PRODUCT
+  UPDATE_PARENT_PRODUCT,
+  UPDATE_PRODUCT_PRICE
 };

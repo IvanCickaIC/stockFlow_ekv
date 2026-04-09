@@ -3,10 +3,13 @@ const {
   getProducts,
   mergeWithPreviousMain,
   returnSoldProduct,
-  sellProduct
+  sellProduct,
+  setProductPrice
 } = require("../services/products.service");
 const {
   validateMergeParams,
+  validatePriceBody,
+  validatePriceParams,
   validateProductSalesQuery,
   validateProductsQuery,
   validateReturnSaleParams,
@@ -145,10 +148,43 @@ async function mergeProductToPreviousMain(req, res) {
   }
 }
 
+async function updateProductPriceById(req, res) {
+  const paramsValidation = validatePriceParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  const bodyValidation = validatePriceBody(req.body);
+  if (!bodyValidation.valid) {
+    res.status(400).json({ message: bodyValidation.message });
+    return;
+  }
+
+  try {
+    const result = await setProductPrice({
+      productId: paramsValidation.value.productId,
+      cena: bodyValidation.value.cena
+    });
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to update product price",
+      details: error.message
+    });
+  }
+}
+
 module.exports = {
   listProducts,
   sellProductById,
   listSoldProducts,
   returnSoldProductToStock,
-  mergeProductToPreviousMain
+  mergeProductToPreviousMain,
+  updateProductPriceById
 };

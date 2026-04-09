@@ -3,7 +3,8 @@ const {
   listProducts,
   mergeMainProductWithPreviousMain,
   returnSoldItemToStock,
-  sellProductAndStoreHistory
+  sellProductAndStoreHistory,
+  updateProductPrice
 } = require("../repositories/products.repository");
 
 async function getProducts(filters) {
@@ -75,10 +76,23 @@ async function mergeWithPreviousMain(payload) {
   return result;
 }
 
+async function setProductPrice(payload) {
+  const result = await updateProductPrice(payload);
+
+  if (result.status === "not_found") {
+    const error = new Error("Product not found");
+    error.code = "PRODUCT_NOT_FOUND";
+    throw error;
+  }
+
+  return result;
+}
+
 module.exports = {
   getProducts,
   sellProduct,
   getProductSales,
   returnSoldProduct,
-  mergeWithPreviousMain
+  mergeWithPreviousMain,
+  setProductPrice
 };

@@ -3,7 +3,8 @@ const {
   SELECT_MAIN_PRODUCT_FOR_MERGE,
   SELECT_PREVIOUS_MAIN_PRODUCT,
   SELECT_PRODUCTS,
-  UPDATE_PARENT_PRODUCT
+  UPDATE_PARENT_PRODUCT,
+  UPDATE_PRODUCT_PRICE
 } = require("../db/queries/products.queries");
 const {
   INSERT_PRODUCT_SALE,
@@ -20,6 +21,7 @@ async function createProduct(connection, product) {
   const [result] = await connection.execute(INSERT_PRODUCT, [
     product.importBatchId,
     product.parentProductId,
+    product.webIdOrder,
     product.sifra,
     product.tip,
     product.sirina,
@@ -170,11 +172,22 @@ async function mergeMainProductWithPreviousMain(payload) {
   }
 }
 
+async function updateProductPrice(payload) {
+  const [result] = await dbPool.execute(UPDATE_PRODUCT_PRICE, [payload.cena, payload.productId]);
+
+  if (result.affectedRows === 0) {
+    return { status: "not_found" };
+  }
+
+  return { status: "ok", productId: payload.productId, cena: payload.cena };
+}
+
 module.exports = {
   createProduct,
   listProducts,
   sellProductAndStoreHistory,
   listProductSales,
   returnSoldItemToStock,
-  mergeMainProductWithPreviousMain
+  mergeMainProductWithPreviousMain,
+  updateProductPrice
 };

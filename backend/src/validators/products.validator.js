@@ -83,11 +83,45 @@ function validateMergeParams(params) {
   };
 }
 
+function validatePriceParams(params) {
+  const productId = parsePositiveInt(params.productId);
+  if (productId === null) {
+    return { valid: false, message: "productId must be a positive integer" };
+  }
+
+  return {
+    valid: true,
+    value: { productId }
+  };
+}
+
+function validatePriceBody(body) {
+  if (!body || !Object.prototype.hasOwnProperty.call(body, "cena")) {
+    return { valid: false, message: "cena is required" };
+  }
+
+  if (body.cena === null || body.cena === "") {
+    return { valid: true, value: { cena: null } };
+  }
+
+  const parsed = Number(body.cena);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { valid: false, message: "cena must be a non-negative number or null" };
+  }
+
+  return {
+    valid: true,
+    value: { cena: Number(parsed.toFixed(2)) }
+  };
+}
+
 module.exports = {
   validateProductsQuery,
   validateSellParams,
   validateSellBody,
   validateProductSalesQuery,
   validateReturnSaleParams,
-  validateMergeParams
+  validateMergeParams,
+  validatePriceParams,
+  validatePriceBody
 };

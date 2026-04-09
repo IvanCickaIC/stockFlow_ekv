@@ -39,9 +39,30 @@ function toStringOrNull(value) {
   return normalized === "" ? null : normalized;
 }
 
+function getWebIdOrderValue(webId) {
+  if (typeof webId !== "string") {
+    return null;
+  }
+
+  const matchedPrefix = webId.trim().match(/^(\d+)#/);
+  if (!matchedPrefix) {
+    return null;
+  }
+
+  const parsedPrefix = Number(matchedPrefix[1]);
+  if (!Number.isFinite(parsedPrefix) || parsedPrefix < 0) {
+    return null;
+  }
+
+  return parsedPrefix + 1;
+}
+
 function mapItemToProduct(item) {
+  const itemWebId = toStringOrNull(item.webID ?? item.webId ?? item.web_id ?? null);
+
   return {
     isMainItem: Boolean(item.glavnaSifra),
+    webIdOrder: getWebIdOrderValue(itemWebId),
     sifra: toStringOrNull(item.sifra),
     tip: toStringOrNull(item.tip),
     sirina: toNumberOrNull(item.sirina),

@@ -1,4 +1,4 @@
-const LATEST_DB_VERSION = 5;
+const LATEST_DB_VERSION = 8;
 
 const migrations = [
   {
@@ -83,6 +83,58 @@ const migrations = [
         ALTER TABLE products
         ADD COLUMN tip VARCHAR(255) NULL,
         ADD INDEX idx_products_tip (tip)
+      `);
+    }
+  },
+  {
+    version: 6,
+    description: "Add web_id_order column and backfill from web_id",
+    up: async (connection) => {
+      await connection.query(`
+        ALTER TABLE import_batches
+        ADD COLUMN web_id_order INT UNSIGNED NULL
+      `);
+
+      await connection.query(`
+        UPDATE import_batches
+        SET web_id_order = CASE
+          WHEN web_id REGEXP '^[0-9]+#' THEN CAST(SUBSTRING_INDEX(web_id, '#', 1) AS UNSIGNED) + 1
+          ELSE NULL
+        END
+      `);
+    }
+  },
+  {
+    version: 7,
+    description: "Add web_id_order to products and backfill main products",
+    up: async (connection) => {
+      await connection.query(`
+        ALTER TABLE products
+        ADD COLUMN web_id_order INT UNSIGNED NULL,
+        ADD INDEX idx_products_web_id_order (web_id_order)
+      `);
+
+      await connection.query(`
+        UPDATE products p
+        INNER JOIN import_batches ib ON ib.id = p.import_batch_id
+        SET p.web_id_order = ib.web_id_order
+        WHERE p.parent_product_id IS NULL
+      `);
+    }
+  },
+  {
+    version: 8,
+    description: "Add product price column and remove import_batches web_id_order",
+    up: async (connection) => {
+      await connection.query(`
+        ALTER TABLE products
+        ADD COLUMN cena DECIMAL(12, 2) NULL,
+        ADD INDEX idx_products_cena (cena)
+      `);
+
+      await connection.query(`
+        ALTER TABLE import_batches
+        DROP COLUMN web_id_order
       `);
     }
   }
