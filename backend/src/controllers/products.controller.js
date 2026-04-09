@@ -1,5 +1,18 @@
-const { getProducts } = require("../services/products.service");
-const { validateProductsQuery } = require("../validators/products.validator");
+const {
+  getProductSales,
+  getProducts,
+  mergeWithPreviousMain,
+  returnSoldProduct,
+  sellProduct
+} = require("../services/products.service");
+const {
+  validateMergeParams,
+  validateProductSalesQuery,
+  validateProductsQuery,
+  validateReturnSaleParams,
+  validateSellBody,
+  validateSellParams
+} = require("../validators/products.validator");
 
 async function listProducts(req, res) {
   const validation = validateProductsQuery(req.query);
@@ -19,6 +32,123 @@ async function listProducts(req, res) {
   }
 }
 
+async function sellProductById(req, res) {
+  const paramsValidation = validateSellParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  const bodyValidation = validateSellBody(req.body);
+  if (!bodyValidation.valid) {
+    res.status(400).json({ message: bodyValidation.message });
+    return;
+  }
+
+  try {
+    const result = await sellProduct({
+      productId: paramsValidation.value.productId,
+      quantity: bodyValidation.value.quantity
+    });
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (error.code === "INSUFFICIENT_QUANTITY") {
+      res.status(400).json({
+        message: error.message,
+        currentQuantity: error.currentQuantity
+      });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to sell product",
+      details: error.message
+    });
+  }
+}
+
+async function listSoldProducts(req, res) {
+  const validation = validateProductSalesQuery(req.query);
+  if (!validation.valid) {
+    res.status(400).json({ message: validation.message });
+    return;
+  }
+
+  try {
+    const rows = await getProductSales(validation.value);
+    res.status(200).json(rows);
+  } catch (error) {
+    res.status(500).json({
+      message: "Failed to load sold products",
+      details: error.message
+    });
+  }
+}
+
+async function returnSoldProductToStock(req, res) {
+  const paramsValidation = validateReturnSaleParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  try {
+    const result = await returnSoldProduct(paramsValidation.value);
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "SALE_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to return sold product to stock",
+      details: error.message
+    });
+  }
+}
+
+async function mergeProductToPreviousMain(req, res) {
+  const paramsValidation = validateMergeParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  try {
+    const result = await mergeWithPreviousMain(paramsValidation.value);
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error.code === "PRODUCT_ALREADY_CHILD" ||
+      error.code === "PRODUCT_NOT_ELIGIBLE" ||
+      error.code === "PREVIOUS_MAIN_NOT_FOUND"
+    ) {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to merge product",
+      details: error.message
+    });
+  }
+}
+
 module.exports = {
-  listProducts
+  listProducts,
+  sellProductById,
+  listSoldProducts,
+  returnSoldProductToStock,
+  mergeProductToPreviousMain
 };

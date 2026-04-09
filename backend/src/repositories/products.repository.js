@@ -1,7 +1,19 @@
 const {
   INSERT_PRODUCT,
-  SELECT_PRODUCTS
+  SELECT_MAIN_PRODUCT_FOR_MERGE,
+  SELECT_PREVIOUS_MAIN_PRODUCT,
+  SELECT_PRODUCTS,
+  UPDATE_PARENT_PRODUCT
 } = require("../db/queries/products.queries");
+const {
+  INSERT_PRODUCT_SALE,
+  MARK_SALE_AS_RETURNED,
+  RESTORE_PRODUCT_QUANTITY,
+  SELECT_PRODUCT_FOR_SALE,
+  SELECT_SALE_FOR_RETURN,
+  SELECT_PRODUCT_SALES,
+  UPDATE_PRODUCT_QUANTITY
+} = require("../db/queries/product-sales.queries");
 const { dbPool } = require("../db/pool");
 
 async function createProduct(connection, product) {
@@ -9,6 +21,7 @@ async function createProduct(connection, product) {
     product.importBatchId,
     product.parentProductId,
     product.sifra,
+    product.tip,
     product.sirina,
     product.visina,
     product.komada
@@ -23,7 +36,145 @@ async function listProducts(filters) {
   return rows;
 }
 
+async function sellProductAndStoreHistory(payload) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [productRows] = await connection.execute(SELECT_PRODUCT_FOR_SALE, [payload.productId]);
+
+    if (productRows.length === 0) {
+      await connection.rollback();
+      return { status: "not_found" };
+    }
+
+    const product = productRows[0];
+    const currentQuantity = Number(product.komada);
+    if (!Number.isFinite(currentQuantity) || currentQuantity < payload.quantity) {
+      await connection.rollback();
+      return {
+        status: "insufficient_quantity",
+        currentQuantity: Number.isFinite(currentQuantity) ? currentQuantity : 0
+      };
+    }
+
+    await connection.execute(UPDATE_PRODUCT_QUANTITY, [payload.quantity, payload.productId]);
+    await connection.execute(INSERT_PRODUCT_SALE, [payload.productId, product.sifra, payload.quantity]);
+    await connection.commit();
+
+    return {
+      status: "ok",
+      productId: payload.productId,
+      soldQuantity: payload.quantity,
+      remainingQuantity: currentQuantity - payload.quantity
+    };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function listProductSales(filters) {
+  const [rows] = await dbPool.execute(SELECT_PRODUCT_SALES, [filters.limit]);
+  return rows;
+}
+
+async function returnSoldItemToStock(payload) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [saleRows] = await connection.execute(SELECT_SALE_FOR_RETURN, [payload.saleId]);
+
+    if (saleRows.length === 0) {
+      await connection.rollback();
+      return { status: "sale_not_found" };
+    }
+
+    const sale = saleRows[0];
+    await connection.execute(RESTORE_PRODUCT_QUANTITY, [sale.quantity, sale.product_id]);
+    await connection.execute(MARK_SALE_AS_RETURNED, [payload.saleId]);
+    await connection.commit();
+
+    return {
+      status: "ok",
+      saleId: payload.saleId,
+      productId: sale.product_id,
+      restoredQuantity: Number(sale.quantity)
+    };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+function isNumericSifra(value) {
+  if (value === null || value === undefined) {
+    return false;
+  }
+
+  return /^[0-9]+$/.test(String(value).trim());
+}
+
+async function mergeMainProductWithPreviousMain(payload) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [candidateRows] = await connection.execute(SELECT_MAIN_PRODUCT_FOR_MERGE, [payload.productId]);
+
+    if (candidateRows.length === 0) {
+      await connection.rollback();
+      return { status: "not_found" };
+    }
+
+    const candidate = candidateRows[0];
+    if (candidate.parent_product_id !== null) {
+      await connection.rollback();
+      return { status: "already_child" };
+    }
+
+    if (!isNumericSifra(candidate.sifra)) {
+      await connection.rollback();
+      return { status: "not_merge_candidate" };
+    }
+
+    const [previousMainRows] = await connection.execute(SELECT_PREVIOUS_MAIN_PRODUCT, [
+      candidate.import_batch_id,
+      candidate.id
+    ]);
+
+    if (previousMainRows.length === 0) {
+      await connection.rollback();
+      return { status: "previous_main_not_found" };
+    }
+
+    const previousMain = previousMainRows[0];
+    await connection.execute(UPDATE_PARENT_PRODUCT, [previousMain.id, candidate.id]);
+    await connection.commit();
+
+    return {
+      status: "ok",
+      productId: payload.productId,
+      parentProductId: Number(previousMain.id)
+    };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 module.exports = {
   createProduct,
-  listProducts
+  listProducts,
+  sellProductAndStoreHistory,
+  listProductSales,
+  returnSoldItemToStock,
+  mergeMainProductWithPreviousMain
 };

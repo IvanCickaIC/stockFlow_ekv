@@ -68,7 +68,52 @@ Base URL examples below use `http://localhost:3000`.
 - Example: `GET /api/products?limit=50`
 - Success `200`: array of product rows.
 
+### Sell product
+
+- `POST /api/products/:productId/sell`
+- Required header: `x-admin-password: <password>`
+- Request body:
+
+```json
+{
+  "quantity": 1
+}
+```
+
+- Success `200`:
+
+```json
+{
+  "status": "ok",
+  "productId": 10,
+  "soldQuantity": 1,
+  "remainingQuantity": 3
+}
+```
+
+### List sold products
+
+- `GET /api/products/sales?limit=100`
+- Required header: `x-admin-password: <password>`
+- Success `200`: array of sold product events ordered by newest sale first.
+
+### Return sold product back to stock
+
+- `POST /api/products/sales/:saleId/return`
+- Required header: `x-admin-password: <password>`
+- Success `200`:
+
+```json
+{
+  "status": "ok",
+  "saleId": 15,
+  "productId": 10,
+  "restoredQuantity": 1
+}
+```
+
 ## Notes and assumptions
 
 - Import stores products in `products` and creates one row in `import_batches` for each import request.
 - Parent-child relation is derived from payload order and `glavnaSifra` marker.
+- `GET /api/products` returns only products that are currently in stock (`komada > 0`).

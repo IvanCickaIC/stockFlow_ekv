@@ -73,6 +73,9 @@ const config = {
   webId: {
     baseUrl: readString("WEB_ID_BASE_URL"),
     timeoutMs: readNumber("WEB_ID_TIMEOUT_MS", 10000)
+  },
+  admin: {
+    password: readString("ADMIN_PASSWORD", "admin123")
   }
 };
 

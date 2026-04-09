@@ -43,6 +43,7 @@ function mapItemToProduct(item) {
   return {
     isMainItem: Boolean(item.glavnaSifra),
     sifra: toStringOrNull(item.sifra),
+    tip: toStringOrNull(item.tip),
     sirina: toNumberOrNull(item.sirina),
     visina: toNumberOrNull(item.visina),
     komada: toNumberOrNull(item.komada)

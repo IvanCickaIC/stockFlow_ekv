@@ -3,10 +3,11 @@ const INSERT_PRODUCT = `
     import_batch_id,
     parent_product_id,
     sifra,
+    tip,
     sirina,
     visina,
     komada
-  ) VALUES (?, ?, ?, ?, ?, ?)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?)
 `;
 
 const SELECT_PRODUCTS = `
@@ -16,16 +17,60 @@ const SELECT_PRODUCTS = `
     ib.web_id,
     p.parent_product_id,
     p.sifra,
+    p.tip,
     p.sirina,
     p.visina,
-    p.komada
+    p.komada,
+    CASE
+      WHEN p.parent_product_id IS NULL
+        AND p.sifra REGEXP '^[0-9]+$'
+        AND EXISTS (
+          SELECT 1
+          FROM products p_prev
+          WHERE p_prev.import_batch_id = p.import_batch_id
+            AND p_prev.parent_product_id IS NULL
+            AND p_prev.id < p.id
+          LIMIT 1
+        )
+      THEN 1
+      ELSE 0
+    END AS can_merge_with_previous_main
   FROM products p
   INNER JOIN import_batches ib ON ib.id = p.import_batch_id
+  WHERE p.komada > 0
   ORDER BY p.id DESC
   LIMIT ?
 `;
 
+const SELECT_MAIN_PRODUCT_FOR_MERGE = `
+  SELECT id, import_batch_id, parent_product_id, sifra
+  FROM products
+  WHERE id = ?
+  LIMIT 1
+  FOR UPDATE
+`;
+
+const SELECT_PREVIOUS_MAIN_PRODUCT = `
+  SELECT id
+  FROM products
+  WHERE import_batch_id = ?
+    AND parent_product_id IS NULL
+    AND id < ?
+  ORDER BY id DESC
+  LIMIT 1
+  FOR UPDATE
+`;
+
+const UPDATE_PARENT_PRODUCT = `
+  UPDATE products
+  SET parent_product_id = ?
+  WHERE id = ?
+`;
+
 module.exports = {
   INSERT_PRODUCT,
-  SELECT_PRODUCTS
+  SELECT_PRODUCTS,
+  SELECT_MAIN_PRODUCT_FOR_MERGE,
+  SELECT_PREVIOUS_MAIN_PRODUCT,
+  UPDATE_PARENT_PRODUCT
 };

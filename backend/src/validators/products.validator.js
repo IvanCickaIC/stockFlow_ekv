@@ -23,6 +23,71 @@ function validateProductsQuery(query) {
   };
 }
 
+function validateSellParams(params) {
+  const productId = parsePositiveInt(params.productId);
+  if (productId === null) {
+    return { valid: false, message: "productId must be a positive integer" };
+  }
+
+  return {
+    valid: true,
+    value: { productId }
+  };
+}
+
+function validateSellBody(body) {
+  const quantity = parsePositiveInt(body?.quantity, 1);
+  if (quantity === null) {
+    return { valid: false, message: "quantity must be a positive integer" };
+  }
+
+  return {
+    valid: true,
+    value: { quantity }
+  };
+}
+
+function validateProductSalesQuery(query) {
+  const limit = parsePositiveInt(query.limit, 100);
+  if (limit === null || limit > 1000) {
+    return { valid: false, message: "limit must be integer between 1 and 1000" };
+  }
+
+  return {
+    valid: true,
+    value: { limit }
+  };
+}
+
+function validateReturnSaleParams(params) {
+  const saleId = parsePositiveInt(params.saleId);
+  if (saleId === null) {
+    return { valid: false, message: "saleId must be a positive integer" };
+  }
+
+  return {
+    valid: true,
+    value: { saleId }
+  };
+}
+
+function validateMergeParams(params) {
+  const productId = parsePositiveInt(params.productId);
+  if (productId === null) {
+    return { valid: false, message: "productId must be a positive integer" };
+  }
+
+  return {
+    valid: true,
+    value: { productId }
+  };
+}
+
 module.exports = {
-  validateProductsQuery
+  validateProductsQuery,
+  validateSellParams,
+  validateSellBody,
+  validateProductSalesQuery,
+  validateReturnSaleParams,
+  validateMergeParams
 };

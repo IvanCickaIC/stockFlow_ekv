@@ -1,4 +1,4 @@
-const LATEST_DB_VERSION = 2;
+const LATEST_DB_VERSION = 5;
 
 const migrations = [
   {
@@ -41,6 +41,48 @@ const migrations = [
       await connection.query(`
         ALTER TABLE import_batches
         ADD COLUMN web_id VARCHAR(255) NULL
+      `);
+    }
+  },
+  {
+    version: 3,
+    description: "Create product_sales table for sold products history",
+    up: async (connection) => {
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS product_sales (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          product_id BIGINT UNSIGNED NOT NULL,
+          sifra_snapshot VARCHAR(255) NULL,
+          quantity DECIMAL(12, 4) NOT NULL,
+          sold_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT fk_product_sales_product
+            FOREIGN KEY (product_id) REFERENCES products(id)
+            ON DELETE RESTRICT,
+          INDEX idx_product_sales_product_id (product_id),
+          INDEX idx_product_sales_sold_at (sold_at)
+        )
+      `);
+    }
+  },
+  {
+    version: 4,
+    description: "Add returned_at column to product_sales",
+    up: async (connection) => {
+      await connection.query(`
+        ALTER TABLE product_sales
+        ADD COLUMN returned_at TIMESTAMP NULL DEFAULT NULL,
+        ADD INDEX idx_product_sales_returned_at (returned_at)
+      `);
+    }
+  },
+  {
+    version: 5,
+    description: "Add tip column to products",
+    up: async (connection) => {
+      await connection.query(`
+        ALTER TABLE products
+        ADD COLUMN tip VARCHAR(255) NULL,
+        ADD INDEX idx_products_tip (tip)
       `);
     }
   }

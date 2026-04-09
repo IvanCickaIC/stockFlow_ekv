@@ -1,14 +1,94 @@
 <template>
   <q-page class="q-pa-md">
+    <q-card flat bordered class="q-mb-md">
+      <q-card-section>
+        <div class="text-h6">Admin pristup</div>
+        <div class="text-subtitle2 text-grey-7">Za admin funkcije koristi sifru</div>
+      </q-card-section>
+      <q-separator />
+      <q-card-section>
+        <div v-if="!isAdminAuthenticated" class="row q-col-gutter-sm items-end">
+          <div class="col-12 col-md-4">
+            <q-input
+              v-model="adminPasswordInput"
+              dense
+              outlined
+              type="password"
+              label="Admin sifra"
+              :disable="isAdminSigningIn"
+            />
+          </div>
+          <div class="col-auto">
+            <q-btn
+              color="primary"
+              label="Uloguj admin"
+              :loading="isAdminSigningIn"
+              @click="signInAdmin"
+            />
+          </div>
+        </div>
+
+        <div v-else class="row q-col-gutter-sm items-center">
+          <div class="col-auto text-green-8">Admin je ulogovan</div>
+          <div class="col-auto">
+            <q-btn color="primary" label="Prikazi stanje" @click="switchAdminView('stock')" />
+          </div>
+          <div class="col-auto">
+            <q-btn
+              color="secondary"
+              label="Prikazi prodate proizvode"
+              @click="switchAdminView('sold')"
+            />
+          </div>
+          <div class="col-auto">
+            <q-btn color="negative" flat label="Izloguj admin" @click="signOutAdmin" />
+          </div>
+        </div>
+
+        <q-banner v-if="adminMessage" class="q-mt-md bg-grey-2 text-grey-9">
+          {{ adminMessage }}
+        </q-banner>
+      </q-card-section>
+    </q-card>
+
     <q-card flat bordered>
       <q-card-section>
         <div class="text-h6">Glavni proizvodi</div>
-        <div class="text-subtitle2 text-grey-7">Prikaz proizvoda bez parent veze</div>
+        <div class="text-subtitle2 text-grey-7">Prikaz proizvoda koji su na stanju</div>
       </q-card-section>
 
       <q-separator />
 
       <q-card-section>
+        <div v-if="isAdminAuthenticated" class="row q-col-gutter-sm q-mb-md">
+          <div class="col-12 col-md-4">
+            <q-input
+              v-model="webIdInput"
+              outlined
+              dense
+              clearable
+              label="Web-ID za import"
+              :disable="isImporting"
+            />
+          </div>
+          <div class="col-auto">
+            <q-btn
+              color="primary"
+              label="Importuj web-id"
+              :loading="isImporting"
+              @click="importByWebId"
+            />
+          </div>
+        </div>
+
+        <q-banner
+          v-if="importMessage"
+          inline-actions
+          class="bg-green-1 text-green-9 q-mb-md"
+        >
+          {{ importMessage }}
+        </q-banner>
+
         <q-input
           v-model="filter"
           outlined
@@ -21,10 +101,14 @@
         <q-banner v-if="errorMessage" inline-actions class="bg-red-1 text-red-9 q-mb-md">
           {{ errorMessage }}
         </q-banner>
+        <q-banner v-if="salesErrorMessage && activeViewMode === 'sold'" class="bg-red-1 text-red-9 q-mb-md">
+          {{ salesErrorMessage }}
+        </q-banner>
 
         <q-table
-          :rows="mainProducts"
-          :columns="columns"
+          v-if="activeViewMode === 'stock'"
+          :rows="mainProductsInStock"
+          :columns="stockColumns"
           row-key="id"
           flat
           bordered
@@ -41,21 +125,74 @@
               @click="toggleExpandedRow(props.row.id)"
             >
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
-                {{ col.value }}
+                <template v-if="col.name === 'actions' && isAdminAuthenticated">
+                  <div class="row q-gutter-xs">
+                    <q-btn
+                      size="sm"
+                      color="primary"
+                      label="Prodaj 1"
+                      :disable="isLoading"
+                      @click.stop="sellOneItem(props.row.id)"
+                    />
+                    <q-btn
+                      v-if="canMergeWithPreviousMain(props.row)"
+                      size="sm"
+                      color="secondary"
+                      label="Spoji sa glavnim iznad"
+                      :disable="isLoading"
+                      @click.stop="mergeWithPreviousMain(props.row.id)"
+                    />
+                  </div>
+                </template>
+                <template v-else>
+                  {{ col.value }}
+                </template>
               </q-td>
             </q-tr>
             <q-tr v-if="sameId(expandedRowId, props.row.id)">
               <q-td :colspan="props.cols.length">
-                <div v-if="getChildProducts(props.row.id).length">
+                <div v-if="getChildProductsInStock(props.row.id).length">
                   <div
-                    v-for="child in getChildProducts(props.row.id)"
+                    v-for="child in getChildProductsInStock(props.row.id)"
                     :key="child.id"
                     class="q-py-xs"
                   >
-                    {{ child.sifra }} - {{ formatKomada(child.komada) }}
+                    {{ child.sifra }}<span v-if="child.tip"> ({{ child.tip }})</span> -
+                    {{ formatKomada(child.komada) }}
                   </div>
                 </div>
                 <div v-else class="text-grey-7">Nema podelemenata</div>
+              </q-td>
+            </q-tr>
+          </template>
+        </q-table>
+
+        <q-table
+          v-else
+          :rows="salesHistory"
+          :columns="salesColumns"
+          row-key="id"
+          flat
+          bordered
+          :loading="isSalesLoading"
+          :pagination="{ rowsPerPage: 15 }"
+          no-data-label="Nema prodatih proizvoda"
+        >
+          <template #body="props">
+            <q-tr :props="props">
+              <q-td v-for="col in props.cols" :key="col.name" :props="props">
+                <template v-if="col.name === 'actions'">
+                  <q-btn
+                    size="sm"
+                    color="secondary"
+                    label="Vrati na stanje"
+                    :disable="!isAdminAuthenticated || isSalesLoading"
+                    @click.stop="returnSoldItem(props.row.id)"
+                  />
+                </template>
+                <template v-else>
+                  {{ col.value }}
+                </template>
               </q-td>
             </q-tr>
           </template>
@@ -73,8 +210,20 @@ const errorMessage = ref('')
 const products = ref([])
 const filter = ref('')
 const expandedRowId = ref(null)
+const webIdInput = ref('')
+const isImporting = ref(false)
+const importMessage = ref('')
+const isSalesLoading = ref(false)
+const salesErrorMessage = ref('')
+const salesHistory = ref([])
+const adminPasswordInput = ref('')
+const adminPassword = ref('')
+const isAdminAuthenticated = ref(false)
+const isAdminSigningIn = ref(false)
+const adminMessage = ref('')
+const activeViewMode = ref('stock')
 
-const columns = [
+const baseStockColumns = [
   {
     name: 'web_id',
     label: 'web-id',
@@ -83,6 +232,7 @@ const columns = [
     sortable: true,
   },
   { name: 'sifra', label: 'Sifra', field: 'sifra', align: 'left', sortable: true },
+  { name: 'tip', label: 'Tip', field: 'tip', align: 'left', sortable: true },
   { name: 'sirina', label: 'Sirina', field: 'sirina', align: 'left', sortable: true },
   { name: 'visina', label: 'Visina', field: 'visina', align: 'left', sortable: true },
   {
@@ -96,11 +246,53 @@ const columns = [
       return Number.isFinite(parsed) ? Math.trunc(parsed) : ''
     },
   },
+  {
+    name: 'actions',
+    label: 'Akcije',
+    field: 'id',
+    align: 'left',
+    sortable: false,
+  },
 ]
 
-const mainProducts = computed(() =>
-  products.value.filter((product) => product.parent_product_id === null),
+const stockColumns = computed(() =>
+  isAdminAuthenticated.value
+    ? baseStockColumns
+    : baseStockColumns.filter((column) => column.name !== 'actions'),
 )
+
+const mainProductsInStock = computed(() =>
+  products.value.filter((product) => product.parent_product_id === null && Number(product.komada) > 0),
+)
+
+const salesColumns = [
+  { name: 'id', label: 'ID', field: 'id', align: 'left', sortable: true },
+  { name: 'web_id', label: 'web-id', field: 'web_id', align: 'left', sortable: true },
+  { name: 'sifra', label: 'Sifra', field: 'sifra_snapshot', align: 'left', sortable: true },
+  {
+    name: 'quantity',
+    label: 'Prodato',
+    field: 'quantity',
+    align: 'left',
+    sortable: true,
+    format: (value) => formatKomada(value),
+  },
+  {
+    name: 'sold_at',
+    label: 'Vreme prodaje',
+    field: 'sold_at',
+    align: 'left',
+    sortable: true,
+    format: (value) => formatDateTime(value),
+  },
+  {
+    name: 'actions',
+    label: 'Akcije',
+    field: 'id',
+    align: 'left',
+    sortable: false,
+  },
+]
 
 function formatKomada(value) {
   const parsed = Number(value)
@@ -116,12 +308,31 @@ function sameId(left, right) {
   return normalizeId(left) === normalizeId(right)
 }
 
-function getChildProducts(parentId) {
-  return products.value.filter((product) => sameId(product.parent_product_id, parentId))
+function getChildProductsInStock(parentId) {
+  return products.value.filter(
+    (product) => sameId(product.parent_product_id, parentId) && Number(product.komada) > 0,
+  )
+}
+
+function canMergeWithPreviousMain(product) {
+  if (!product || product.parent_product_id !== null) {
+    return false
+  }
+
+  if (!/^[0-9]+$/.test(String(product.sifra || '').trim())) {
+    return false
+  }
+
+  return Number(product.can_merge_with_previous_main) === 1
 }
 
 function toggleExpandedRow(rowId) {
   expandedRowId.value = sameId(expandedRowId.value, rowId) ? null : normalizeId(rowId)
+}
+
+function formatDateTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
 async function loadProducts() {
@@ -140,6 +351,211 @@ async function loadProducts() {
     errorMessage.value = `Neuspesno ucitavanje proizvoda: ${error.message}`
   } finally {
     isLoading.value = false
+  }
+}
+
+function getAdminHeaders() {
+  if (!isAdminAuthenticated.value || !adminPassword.value) {
+    return {}
+  }
+
+  return { 'x-admin-password': adminPassword.value }
+}
+
+async function signInAdmin() {
+  const normalizedPassword = adminPasswordInput.value.trim()
+  if (!normalizedPassword) {
+    adminMessage.value = 'Unesi admin sifru.'
+    return
+  }
+
+  isAdminSigningIn.value = true
+  adminMessage.value = ''
+
+  try {
+    const response = await fetch('/api/products/sales?limit=1', {
+      headers: { 'x-admin-password': normalizedPassword },
+    })
+
+    if (!response.ok) {
+      throw new Error('Pogresna sifra ili nema admin pristupa')
+    }
+
+    adminPassword.value = normalizedPassword
+    isAdminAuthenticated.value = true
+    adminPasswordInput.value = ''
+    adminMessage.value = 'Admin prijava uspesna.'
+    activeViewMode.value = 'stock'
+  } catch (error) {
+    isAdminAuthenticated.value = false
+    adminPassword.value = ''
+    adminMessage.value = error.message
+  } finally {
+    isAdminSigningIn.value = false
+  }
+}
+
+function signOutAdmin() {
+  isAdminAuthenticated.value = false
+  adminPassword.value = ''
+  adminPasswordInput.value = ''
+  activeViewMode.value = 'stock'
+  adminMessage.value = 'Admin je izlogovan.'
+}
+
+async function switchAdminView(mode) {
+  if (!isAdminAuthenticated.value) {
+    adminMessage.value = 'Admin nije ulogovan.'
+    return
+  }
+
+  activeViewMode.value = mode
+  if (mode === 'sold') {
+    await loadSalesHistory()
+  }
+}
+
+async function importByWebId() {
+  const normalizedWebId = webIdInput.value.trim()
+  if (!normalizedWebId) {
+    importMessage.value = 'Unesi web-id pre importa.'
+    return
+  }
+
+  isImporting.value = true
+  importMessage.value = ''
+
+  try {
+    const response = await fetch(`/api/web-id/import/${encodeURIComponent(normalizedWebId)}`, {
+      method: 'POST',
+        headers: getAdminHeaders(),
+    })
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(data?.message || `HTTP ${response.status}`)
+    }
+
+    importMessage.value = `Import uspeo. Batch: ${data.importBatchId}, stavki: ${data.totalItems}`
+    webIdInput.value = ''
+    await loadProducts()
+  } catch (error) {
+    importMessage.value = `Neuspesan import: ${error.message}`
+  } finally {
+    isImporting.value = false
+  }
+}
+
+async function sellOneItem(productId) {
+  if (!isAdminAuthenticated.value) {
+    importMessage.value = 'Prodaja je dozvoljena samo admin korisniku.'
+    return
+  }
+
+  importMessage.value = ''
+
+  try {
+    const response = await fetch(`/api/products/${encodeURIComponent(productId)}/sell`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAdminHeaders(),
+      },
+      body: JSON.stringify({ quantity: 1 }),
+    })
+
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(data?.message || `HTTP ${response.status}`)
+    }
+
+    importMessage.value = `Prodaja evidentirana. Preostalo: ${formatKomada(data.remainingQuantity)}`
+    await loadProducts()
+    if (activeViewMode.value === 'sold') await loadSalesHistory()
+  } catch (error) {
+    importMessage.value = `Neuspesna prodaja: ${error.message}`
+  }
+}
+
+async function mergeWithPreviousMain(productId) {
+  if (!isAdminAuthenticated.value) {
+    importMessage.value = 'Spajanje je dozvoljeno samo admin korisniku.'
+    return
+  }
+
+  importMessage.value = ''
+
+  try {
+    const response = await fetch(
+      `/api/products/${encodeURIComponent(productId)}/merge-with-previous-main`,
+      {
+        method: 'POST',
+        headers: getAdminHeaders(),
+      },
+    )
+
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(data?.message || `HTTP ${response.status}`)
+    }
+
+    importMessage.value = 'Proizvod je uspesno spojen sa glavnim iznad.'
+    await loadProducts()
+  } catch (error) {
+    importMessage.value = `Neuspesno spajanje: ${error.message}`
+  }
+}
+
+async function loadSalesHistory() {
+  if (!isAdminAuthenticated.value) {
+    salesHistory.value = []
+    salesErrorMessage.value = 'Samo admin moze da vidi prodate proizvode.'
+    return
+  }
+
+  isSalesLoading.value = true
+  salesErrorMessage.value = ''
+
+  try {
+    const response = await fetch('/api/products/sales?limit=1000', {
+      headers: getAdminHeaders(),
+    })
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`)
+    }
+
+    const data = await response.json()
+    salesHistory.value = Array.isArray(data) ? data : []
+  } catch (error) {
+    salesErrorMessage.value = `Neuspesno ucitavanje prodatih proizvoda: ${error.message}`
+  } finally {
+    isSalesLoading.value = false
+  }
+}
+
+async function returnSoldItem(saleId) {
+  if (!isAdminAuthenticated.value) {
+    salesErrorMessage.value = 'Samo admin moze da vraca na stanje.'
+    return
+  }
+
+  salesErrorMessage.value = ''
+
+  try {
+    const response = await fetch(`/api/products/sales/${encodeURIComponent(saleId)}/return`, {
+      method: 'POST',
+      headers: getAdminHeaders(),
+    })
+    const data = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      throw new Error(data?.message || `HTTP ${response.status}`)
+    }
+
+    adminMessage.value = `Vraceno na stanje: ${formatKomada(data.restoredQuantity)}`
+    await Promise.all([loadSalesHistory(), loadProducts()])
+  } catch (error) {
+    salesErrorMessage.value = `Neuspesno vracanje na stanje: ${error.message}`
   }
 }
 
