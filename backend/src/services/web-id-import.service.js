@@ -1,24 +1,39 @@
 const axios = require("axios");
 const { buildUrl, config } = require("../config");
 const { dbPool } = require("../db/pool");
-const { createImportBatch } = require("../repositories/import-batch.repository");
+const {
+  createImportBatch,
+  findImportBatchByWebId
+} = require("../repositories/import-batch.repository");
 const { createProduct } = require("../repositories/products.repository");
 const { mapPayloadToProducts } = require("./web-id-payload.parser");
+
+function createDuplicateWebIdError(webId) {
+  const error = new Error("Nije moguce ponovo ubaciti Web-ID " + webId + ", vec postoji u bazi.");
+  error.code = "WEB_ID_ALREADY_EXISTS";
+  return error;
+}
 
 function countMainItems(products) {
   return products.filter((item) => item.isMainItem).length;
 }
 
 async function importFromWebId(requestedWebId) {
-  const response = await axios.get(buildUrl(requestedWebId), {
-    timeout: config.webId.timeoutMs,
-    responseType: "text"
-  });
-
-  const products = mapPayloadToProducts(response.data);
   const connection = await dbPool.getConnection();
 
   try {
+    const existingBatch = await findImportBatchByWebId(connection, requestedWebId);
+    if (existingBatch) {
+      throw createDuplicateWebIdError(requestedWebId);
+    }
+
+    const response = await axios.get(buildUrl(requestedWebId), {
+      timeout: config.webId.timeoutMs,
+      responseType: "text"
+    });
+
+    const products = mapPayloadToProducts(response.data);
+
     await connection.beginTransaction();
 
     const importBatchId = await createImportBatch(connection, {

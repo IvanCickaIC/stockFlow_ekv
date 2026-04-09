@@ -52,14 +52,7 @@
     </q-card>
 
     <q-card flat bordered>
-      <q-card-section>
-        <div class="text-h6">Glavni proizvodi</div>
-        <div class="text-subtitle2 text-grey-7">Prikaz proizvoda koji su na stanju</div>
-      </q-card-section>
-
-      <q-separator />
-
-      <q-card-section>
+      <q-card-section v-if="isAdminAuthenticated || importMessage" class="q-pb-sm">
         <div v-if="isAdminAuthenticated" class="row q-col-gutter-sm q-mb-md">
           <div class="col-12 col-md-4">
             <q-input
@@ -84,20 +77,15 @@
         <q-banner
           v-if="importMessage"
           inline-actions
-          class="bg-green-1 text-green-9 q-mb-md"
+          class="bg-green-1 text-green-9"
         >
           {{ importMessage }}
         </q-banner>
+      </q-card-section>
 
-        <q-input
-          v-model="filter"
-          outlined
-          dense
-          clearable
-          class="q-mb-md"
-          label="Pretraga (sifra, sirina, visina)"
-        />
+      <q-separator v-if="isAdminAuthenticated || importMessage" />
 
+      <q-card-section>
         <q-banner v-if="errorMessage" inline-actions class="bg-red-1 text-red-9 q-mb-md">
           {{ errorMessage }}
         </q-banner>
@@ -105,8 +93,26 @@
           {{ salesErrorMessage }}
         </q-banner>
 
+        <div class="products-header q-mb-md">
+          <div class="text-h6 products-header__title">{{ tableTitle }}</div>
+          <div class="products-header__search" v-if="activeViewMode === 'stock'">
+            <q-input
+              v-model="filter"
+              outlined
+              dense
+              clearable
+              label="Pretrazi proizvod"
+            >
+              <template #prepend>
+                <q-icon name="search" />
+              </template>
+            </q-input>
+          </div>
+        </div>
+
         <q-table
           v-if="activeViewMode === 'stock'"
+          class="products-table"
           :rows="mainProductsInStock"
           :columns="stockColumns"
           row-key="id"
@@ -120,8 +126,7 @@
           <template #body="props">
             <q-tr
               :props="props"
-              :class="{ 'first-row-highlight': props.pageIndex === 0 }"
-              class="cursor-pointer"
+              :class="{ 'row-expandable': hasChildProductsInStock(props.row.id) }"
               @click="toggleExpandedRow(props.row.id)"
             >
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
@@ -150,18 +155,18 @@
               </q-td>
             </q-tr>
             <q-tr v-if="sameId(expandedRowId, props.row.id)">
-              <q-td :colspan="props.cols.length">
-                <div v-if="getChildProductsInStock(props.row.id).length">
+              <q-td :colspan="props.cols.length" class="expanded-row-cell">
+                <div class="expanded-row-content" v-if="getChildProductsInStock(props.row.id).length">
                   <div
                     v-for="child in getChildProductsInStock(props.row.id)"
                     :key="child.id"
-                    class="q-py-xs"
+                    class="expanded-row-item"
                   >
                     {{ child.sifra }}<span v-if="child.tip"> ({{ child.tip }})</span> -
                     {{ formatKomada(child.komada) }}
                   </div>
                 </div>
-                <div v-else class="text-grey-7">Nema podelemenata</div>
+                <div v-else class="expanded-row-empty">Nema podelemenata</div>
               </q-td>
             </q-tr>
           </template>
@@ -169,6 +174,7 @@
 
         <q-table
           v-else
+          class="products-table"
           :rows="salesHistory"
           :columns="salesColumns"
           row-key="id"
@@ -261,6 +267,10 @@ const stockColumns = computed(() =>
     : baseStockColumns.filter((column) => column.name !== 'actions'),
 )
 
+const tableTitle = computed(() =>
+  activeViewMode.value === 'stock' ? 'Stanje proizvoda' : 'Prodati proizvodi',
+)
+
 const mainProductsInStock = computed(() =>
   products.value.filter((product) => product.parent_product_id === null && Number(product.komada) > 0),
 )
@@ -314,6 +324,10 @@ function getChildProductsInStock(parentId) {
   )
 }
 
+function hasChildProductsInStock(parentId) {
+  return getChildProductsInStock(parentId).length > 0
+}
+
 function canMergeWithPreviousMain(product) {
   if (!product || product.parent_product_id !== null) {
     return false
@@ -327,6 +341,10 @@ function canMergeWithPreviousMain(product) {
 }
 
 function toggleExpandedRow(rowId) {
+  if (!hasChildProductsInStock(rowId)) {
+    return
+  }
+
   expandedRowId.value = sameId(expandedRowId.value, rowId) ? null : normalizeId(rowId)
 }
 
@@ -342,13 +360,13 @@ async function loadProducts() {
   try {
     const response = await fetch('/api/products?limit=1000')
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`)
+      throw new Error('HTTP ' + response.status)
     }
 
     const data = await response.json()
     products.value = Array.isArray(data) ? data : []
   } catch (error) {
-    errorMessage.value = `Neuspesno ucitavanje proizvoda: ${error.message}`
+    errorMessage.value = 'Neuspesno ucitavanje proizvoda: ' + error.message
   } finally {
     isLoading.value = false
   }
@@ -426,21 +444,21 @@ async function importByWebId() {
   importMessage.value = ''
 
   try {
-    const response = await fetch(`/api/web-id/import/${encodeURIComponent(normalizedWebId)}`, {
+    const response = await fetch('/api/web-id/import/' + encodeURIComponent(normalizedWebId), {
       method: 'POST',
         headers: getAdminHeaders(),
     })
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
-      throw new Error(data?.message || `HTTP ${response.status}`)
+      throw new Error(data?.message || 'HTTP ' + response.status)
     }
 
-    importMessage.value = `Import uspeo. Batch: ${data.importBatchId}, stavki: ${data.totalItems}`
+    importMessage.value = 'Import uspeo. Batch: ' + data.importBatchId + ', stavki: ' + data.totalItems
     webIdInput.value = ''
     await loadProducts()
   } catch (error) {
-    importMessage.value = `Neuspesan import: ${error.message}`
+    importMessage.value = 'Neuspesan import: ' + error.message
   } finally {
     isImporting.value = false
   }
@@ -455,7 +473,7 @@ async function sellOneItem(productId) {
   importMessage.value = ''
 
   try {
-    const response = await fetch(`/api/products/${encodeURIComponent(productId)}/sell`, {
+    const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/sell', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -466,14 +484,14 @@ async function sellOneItem(productId) {
 
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
-      throw new Error(data?.message || `HTTP ${response.status}`)
+      throw new Error(data?.message || 'HTTP ' + response.status)
     }
 
-    importMessage.value = `Prodaja evidentirana. Preostalo: ${formatKomada(data.remainingQuantity)}`
+    importMessage.value = 'Prodaja evidentirana. Preostalo: ' + formatKomada(data.remainingQuantity)
     await loadProducts()
     if (activeViewMode.value === 'sold') await loadSalesHistory()
   } catch (error) {
-    importMessage.value = `Neuspesna prodaja: ${error.message}`
+    importMessage.value = 'Neuspesna prodaja: ' + error.message
   }
 }
 
@@ -487,7 +505,7 @@ async function mergeWithPreviousMain(productId) {
 
   try {
     const response = await fetch(
-      `/api/products/${encodeURIComponent(productId)}/merge-with-previous-main`,
+      '/api/products/' + encodeURIComponent(productId) + '/merge-with-previous-main',
       {
         method: 'POST',
         headers: getAdminHeaders(),
@@ -496,13 +514,13 @@ async function mergeWithPreviousMain(productId) {
 
     const data = await response.json().catch(() => ({}))
     if (!response.ok) {
-      throw new Error(data?.message || `HTTP ${response.status}`)
+      throw new Error(data?.message || 'HTTP ' + response.status)
     }
 
     importMessage.value = 'Proizvod je uspesno spojen sa glavnim iznad.'
     await loadProducts()
   } catch (error) {
-    importMessage.value = `Neuspesno spajanje: ${error.message}`
+    importMessage.value = 'Neuspesno spajanje: ' + error.message
   }
 }
 
@@ -521,13 +539,13 @@ async function loadSalesHistory() {
       headers: getAdminHeaders(),
     })
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`)
+      throw new Error('HTTP ' + response.status)
     }
 
     const data = await response.json()
     salesHistory.value = Array.isArray(data) ? data : []
   } catch (error) {
-    salesErrorMessage.value = `Neuspesno ucitavanje prodatih proizvoda: ${error.message}`
+    salesErrorMessage.value = 'Neuspesno ucitavanje prodatih proizvoda: ' + error.message
   } finally {
     isSalesLoading.value = false
   }
@@ -542,20 +560,20 @@ async function returnSoldItem(saleId) {
   salesErrorMessage.value = ''
 
   try {
-    const response = await fetch(`/api/products/sales/${encodeURIComponent(saleId)}/return`, {
+    const response = await fetch('/api/products/sales/' + encodeURIComponent(saleId) + '/return', {
       method: 'POST',
       headers: getAdminHeaders(),
     })
     const data = await response.json().catch(() => ({}))
 
     if (!response.ok) {
-      throw new Error(data?.message || `HTTP ${response.status}`)
+      throw new Error(data?.message || 'HTTP ' + response.status)
     }
 
-    adminMessage.value = `Vraceno na stanje: ${formatKomada(data.restoredQuantity)}`
+    adminMessage.value = 'Vraceno na stanje: ' + formatKomada(data.restoredQuantity)
     await Promise.all([loadSalesHistory(), loadProducts()])
   } catch (error) {
-    salesErrorMessage.value = `Neuspesno vracanje na stanje: ${error.message}`
+    salesErrorMessage.value = 'Neuspesno vracanje na stanje: ' + error.message
   }
 }
 
@@ -563,7 +581,100 @@ onMounted(loadProducts)
 </script>
 
 <style scoped>
-.first-row-highlight {
-  background: #f4f8ff;
+.products-header {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+}
+
+.products-header__title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #203247;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.products-header__search {
+  width: min(320px, 100%);
+}
+
+.products-table {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.products-table :deep(.q-table thead tr) {
+  background: #2d4158;
+  color: #ffffff;
+}
+
+.products-table :deep(.q-table tbody tr:nth-child(odd)) {
+  background: #f7fafd;
+}
+
+.products-table :deep(.q-table tbody tr:nth-child(even)) {
+  background: #d8e5f5;
+}
+
+.products-table :deep(.q-table tbody tr:hover) {
+  background: #c6dbf1;
+}
+
+.products-table :deep(.expanded-row-cell) {
+  background: #f4effd;
+  border-top: 1px solid #d9c9f5;
+  border-bottom: 1px solid #d9c9f5;
+}
+
+.expanded-row-content {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.expanded-row-item {
+  background: #e6d8fb;
+  color: #3d1f67;
+  border: 1px solid #c8acef;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.expanded-row-empty {
+  color: #5c2f8d;
+  background: #efe2ff;
+  border: 1px dashed #c8acef;
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.products-table :deep(.row-expandable) {
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .products-header {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .products-header__title {
+    position: static;
+    transform: none;
+    text-align: center;
+    margin-bottom: 6px;
+  }
 }
 </style>

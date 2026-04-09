@@ -12,6 +12,11 @@ async function importByWebId(req, res) {
     const result = await importFromWebId(validation.value);
     res.status(201).json(result);
   } catch (error) {
+    if (error.code === "WEB_ID_ALREADY_EXISTS") {
+      res.status(409).json({ message: error.message });
+      return;
+    }
+
     res.status(502).json({
       message: "Failed to import from Web-ID",
       details: error.message

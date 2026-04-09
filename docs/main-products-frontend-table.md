@@ -2,6 +2,13 @@
 
 Added a minimal frontend overview page for main products in Quasar.
 
+## Visual refresh (IndexPage)
+
+- Replaced generic section title with a centered contextual title (`Prikaz proizvoda na stanju` / sold mode variant).
+- Moved stock search input to header right side and added a search icon inside input.
+- Improved table readability with stronger header contrast and alternating body row backgrounds.
+- Kept existing product loading, filtering, admin actions, and expand-row behavior unchanged.
+
 ### What changed
 
 - Updated `frontend/src/pages/IndexPage.vue` to show a `q-table` instead of the default logo page.
