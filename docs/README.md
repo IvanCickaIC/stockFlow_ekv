@@ -1,24 +1,15 @@
 # stockFlow Dokumentacija
 
-Glavni ulaz u dokumentaciju, sa samo aktivnim i korisnim fajlovima.
+Ovo je pojednostavljena dokumentacija za projekat.
 
-## Sistem i pokretanje
+## Sta prvo citati
 
-- Root pregled projekta i run koraci: `../README.md`
-- LAN pristup u dev okruzenju: `local-network-http-access.md`
+1. `backend.md` - kompletan backend pregled (API, import, admin akcije, slike, migracije).
+2. `frontend.md` - ponasanje glavne stranice i tabela prikaza.
+3. `../README.md` - pokretanje projekta i osnovni workspace pregled.
 
-## Backend i API
+## Cilj ove strukture
 
-- Trenutni backend API i Postman smernice: `backend-phase1.md`
-- Import/prodaja/istorija prodaje (admin): `products-sales-flow.md`
-- Zabrana duplog importa po Web-ID: `web-id-duplicate-import-guard.md`
-- Tip polje i manuelno spajanje glavnih sifara: `product-tip-and-merge.md`
-
-## Frontend
-
-- Glavna tabela proizvoda: `main-products-frontend-table.md`
-- Expand child redova u tabeli: `main-products-expand-children.md`
-
-## Baza i migracije
-
-- Objedinjena finalna sema migracija: `migrations-bootstrap-final-schema.md`
+- manje fajlova i manje dupliranja
+- jedan backend dokument kao izvor istine
+- jednostavno za ljude i AI koji ulazi u projekat

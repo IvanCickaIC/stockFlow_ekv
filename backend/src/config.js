@@ -61,8 +61,20 @@ function readNumber(key, fallback) {
   return value;
 }
 
+const productImagesStorageDir = path.resolve(
+  __dirname,
+  "..",
+  "storage",
+  "product-images"
+);
+
 const config = {
   port: readNumber("PORT", 3000),
+  productImages: {
+    storageDir: productImagesStorageDir,
+    publicPath: "/uploads/product-images",
+    maxBytes: readNumber("PRODUCT_IMAGE_MAX_BYTES", 5 * 1024 * 1024)
+  },
   db: {
     host: readRequiredString("DB_HOST"),
     port: readNumber("DB_PORT"),

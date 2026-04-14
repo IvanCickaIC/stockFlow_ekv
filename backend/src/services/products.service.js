@@ -1,9 +1,15 @@
+const fs = require("fs/promises");
+const path = require("path");
+const { config } = require("../config");
+const { detectImageFormat } = require("../utils/detect-image-format");
 const {
+  getProductForImageUpdate,
   listProductSales,
   listProducts,
   mergeMainProductWithPreviousMain,
   returnSoldItemToStock,
   sellProductAndStoreHistory,
+  updateProductImagePath,
   updateProductPrice
 } = require("../repositories/products.repository");
 
@@ -88,11 +94,91 @@ async function setProductPrice(payload) {
   return result;
 }
 
+const ALLOWED_UPLOAD_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+async function setProductImageFromBuffer(payload) {
+  const { productId, buffer } = payload;
+
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    const error = new Error("Image body is empty");
+    error.code = "IMAGE_BODY_INVALID";
+    throw error;
+  }
+
+  if (buffer.length > config.productImages.maxBytes) {
+    const error = new Error("Image exceeds maximum size");
+    error.code = "IMAGE_TOO_LARGE";
+    throw error;
+  }
+
+  const declaredMime = String(payload.contentType || "").split(";")[0].trim().toLowerCase();
+  const looseMime = declaredMime === "" || declaredMime === "application/octet-stream";
+  if (!looseMime && !ALLOWED_UPLOAD_MIME.has(declaredMime)) {
+    const error = new Error("Unsupported Content-Type for image upload");
+    error.code = "IMAGE_TYPE_UNSUPPORTED";
+    throw error;
+  }
+
+  const detected = detectImageFormat(buffer);
+  if (!detected) {
+    const error = new Error("File is not a recognized image format");
+    error.code = "IMAGE_FORMAT_INVALID";
+    throw error;
+  }
+
+  if (ALLOWED_UPLOAD_MIME.has(declaredMime) && declaredMime !== detected.mime) {
+    const error = new Error("Content-Type does not match file contents");
+    error.code = "IMAGE_TYPE_MISMATCH";
+    throw error;
+  }
+
+  const row = await getProductForImageUpdate(productId);
+  if (!row) {
+    const error = new Error("Product not found");
+    error.code = "PRODUCT_NOT_FOUND";
+    throw error;
+  }
+
+  if (row.parent_product_id !== null) {
+    const error = new Error("Images can only be set on main products");
+    error.code = "PRODUCT_NOT_MAIN";
+    throw error;
+  }
+
+  const newFilename = `product-${productId}.${detected.ext}`;
+  const storageDir = config.productImages.storageDir;
+  const newAbsPath = path.join(storageDir, newFilename);
+  const previousFilename = row.slika_rel_path ? String(row.slika_rel_path) : "";
+
+  await fs.writeFile(newAbsPath, buffer);
+
+  const dbResult = await updateProductImagePath(productId, newFilename);
+  if (dbResult.status === "not_found") {
+    await fs.unlink(newAbsPath).catch(() => {});
+    const error = new Error("Product not found");
+    error.code = "PRODUCT_NOT_FOUND";
+    throw error;
+  }
+
+  if (previousFilename && previousFilename !== newFilename) {
+    const prevAbs = path.join(storageDir, path.basename(previousFilename));
+    await fs.unlink(prevAbs).catch(() => {});
+  }
+
+  return {
+    status: "ok",
+    productId,
+    slika_rel_path: newFilename,
+    publicUrl: `${config.productImages.publicPath}/${newFilename}`
+  };
+}
+
 module.exports = {
   getProducts,
   sellProduct,
   getProductSales,
   returnSoldProduct,
   mergeWithPreviousMain,
-  setProductPrice
+  setProductPrice,
+  setProductImageFromBuffer
 };

@@ -4,9 +4,11 @@ const {
   mergeWithPreviousMain,
   returnSoldProduct,
   sellProduct,
+  setProductImageFromBuffer,
   setProductPrice
 } = require("../services/products.service");
 const {
+  validateImageParams,
   validateMergeParams,
   validatePriceBody,
   validatePriceParams,
@@ -148,6 +150,54 @@ async function mergeProductToPreviousMain(req, res) {
   }
 }
 
+async function updateProductImageById(req, res) {
+  const paramsValidation = validateImageParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  const buffer = req.body;
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    res.status(400).json({
+      message:
+        "Send raw image bytes in the request body with Content-Type image/jpeg, image/png, image/webp, or image/gif"
+    });
+    return;
+  }
+
+  try {
+    const result = await setProductImageFromBuffer({
+      productId: paramsValidation.value.productId,
+      buffer,
+      contentType: req.headers["content-type"]
+    });
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (
+      error.code === "PRODUCT_NOT_MAIN" ||
+      error.code === "IMAGE_BODY_INVALID" ||
+      error.code === "IMAGE_TOO_LARGE" ||
+      error.code === "IMAGE_TYPE_UNSUPPORTED" ||
+      error.code === "IMAGE_FORMAT_INVALID" ||
+      error.code === "IMAGE_TYPE_MISMATCH"
+    ) {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to save product image",
+      details: error.message
+    });
+  }
+}
+
 async function updateProductPriceById(req, res) {
   const paramsValidation = validatePriceParams(req.params);
   if (!paramsValidation.valid) {
@@ -186,5 +236,6 @@ module.exports = {
   listSoldProducts,
   returnSoldProductToStock,
   mergeProductToPreviousMain,
-  updateProductPriceById
+  updateProductPriceById,
+  updateProductImageById
 };

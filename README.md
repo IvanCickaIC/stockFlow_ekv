@@ -36,4 +36,5 @@ Ulazna tacka za svu dokumentaciju: `docs/README.md`.
 Za svakodnevni rad koristi pre svega:
 
 - `docs/README.md`
-- `docs/backend-phase1.md` (trenutni API tok i Postman primeri)
+- `docs/backend.md` (kompletan backend tok, API, migracije i admin funkcije)
+- `docs/frontend.md` (glavni UI prikaz i ponasanje tabele)

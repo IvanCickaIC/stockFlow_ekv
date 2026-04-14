@@ -24,6 +24,7 @@ const SELECT_PRODUCTS = `
     p.sirina,
     p.visina,
     p.komada,
+    p.slika_rel_path,
     CASE
       WHEN p.parent_product_id IS NULL
         AND p.sifra REGEXP '^[0-9]+$'
@@ -76,11 +77,27 @@ const UPDATE_PRODUCT_PRICE = `
   WHERE id = ?
 `;
 
+const SELECT_PRODUCT_FOR_IMAGE = `
+  SELECT id, parent_product_id, slika_rel_path
+  FROM products
+  WHERE id = ?
+  LIMIT 1
+`;
+
+const UPDATE_PRODUCT_IMAGE = `
+  UPDATE products
+  SET slika_rel_path = ?
+  WHERE id = ?
+    AND parent_product_id IS NULL
+`;
+
 module.exports = {
   INSERT_PRODUCT,
   SELECT_PRODUCTS,
   SELECT_MAIN_PRODUCT_FOR_MERGE,
   SELECT_PREVIOUS_MAIN_PRODUCT,
   UPDATE_PARENT_PRODUCT,
-  UPDATE_PRODUCT_PRICE
+  UPDATE_PRODUCT_PRICE,
+  SELECT_PRODUCT_FOR_IMAGE,
+  UPDATE_PRODUCT_IMAGE
 };

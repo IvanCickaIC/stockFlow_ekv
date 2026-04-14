@@ -1,3 +1,4 @@
+const fs = require("fs");
 const cors = require("cors");
 const express = require("express");
 const { config } = require("./config");
@@ -12,6 +13,9 @@ async function createServer() {
   const app = express();
   app.use(cors());
   app.use(express.json());
+
+  fs.mkdirSync(config.productImages.storageDir, { recursive: true });
+  app.use(config.productImages.publicPath, express.static(config.productImages.storageDir));
 
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ status: "ok" });

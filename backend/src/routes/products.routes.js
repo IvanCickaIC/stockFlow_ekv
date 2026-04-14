@@ -1,18 +1,31 @@
 const express = require("express");
+const { config } = require("../config");
 const {
   listProducts,
   listSoldProducts,
   mergeProductToPreviousMain,
   returnSoldProductToStock,
   sellProductById,
+  updateProductImageById,
   updateProductPriceById
 } = require("../controllers/products.controller");
 const { requireAdminAuth } = require("../middleware/admin-auth.middleware");
 
 const productsRouter = express.Router();
 
+const parseProductImageBody = express.raw({
+  limit: config.productImages.maxBytes,
+  type: () => true
+});
+
 productsRouter.get("/", listProducts);
 productsRouter.get("/sales", requireAdminAuth, listSoldProducts);
+productsRouter.put(
+  "/:productId/image",
+  requireAdminAuth,
+  parseProductImageBody,
+  updateProductImageById
+);
 productsRouter.put("/:productId/price", requireAdminAuth, updateProductPriceById);
 productsRouter.post("/:productId/sell", requireAdminAuth, sellProductById);
 productsRouter.post("/:productId/merge-with-previous-main", requireAdminAuth, mergeProductToPreviousMain);

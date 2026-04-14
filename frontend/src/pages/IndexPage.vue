@@ -126,8 +126,11 @@
           <template #body="props">
             <q-tr
               :props="props"
-              :class="{ 'row-expandable': hasChildProductsInStock(props.row.id) }"
-              @click="toggleExpandedRow(props.row.id)"
+              :class="{
+                'row-expandable':
+                  isAdminAuthenticated && hasChildProductsInStock(props.row.id),
+              }"
+              @click="onMainProductRowClick(props.row.id)"
             >
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
                 <template v-if="col.name === 'actions' && isAdminAuthenticated">
@@ -168,12 +171,39 @@
                     />
                   </div>
                 </template>
+                <template v-else-if="col.name === 'slika'">
+                  <div class="product-image-cell" @click.stop>
+                    <img
+                      v-if="props.row.slika_rel_path"
+                      class="product-image-thumb"
+                      :src="productImageSrc(props.row.slika_rel_path)"
+                      :alt="'Proizvod ' + (props.row.sifra || '')"
+                      loading="lazy"
+                      @click="openImagePreview(props.row.slika_rel_path, props.row.sifra)"
+                    />
+                    <div v-else class="product-image-placeholder text-grey-6 text-caption">
+                      Nema slike
+                    </div>
+                    <q-file
+                      v-if="isAdminAuthenticated && props.row.parent_product_id === null"
+                      dense
+                      outlined
+                      clearable
+                      class="q-mt-xs"
+                      accept="image/jpeg, image/png, image/gif, image/webp"
+                      :max-file-size="5242880"
+                      label="Nova slika"
+                      :model-value="null"
+                      @update:model-value="(file) => onAdminProductImageSelected(props.row.id, file)"
+                    />
+                  </div>
+                </template>
                 <template v-else>
                   {{ col.value }}
                 </template>
               </q-td>
             </q-tr>
-            <q-tr v-if="sameId(expandedRowId, props.row.id)">
+            <q-tr v-if="isAdminAuthenticated && sameId(expandedRowId, props.row.id)">
               <q-td :colspan="props.cols.length" class="expanded-row-cell">
                 <div class="expanded-row-content" v-if="getChildProductsInStock(props.row.id).length">
                   <div
@@ -224,6 +254,31 @@
         </q-table>
       </q-card-section>
     </q-card>
+
+    <q-dialog v-model="isImagePreviewOpen" maximized>
+      <q-card class="image-preview-card bg-black text-white" @click="isImagePreviewOpen = false">
+        <q-card-section class="row items-center justify-between q-py-sm">
+          <div class="text-subtitle1 ellipsis">{{ imagePreviewAlt }}</div>
+          <q-btn
+            flat
+            round
+            dense
+            icon="close"
+            color="white"
+            @click.stop="isImagePreviewOpen = false"
+          />
+        </q-card-section>
+        <q-separator dark />
+        <q-card-section class="image-preview-body">
+          <img
+            v-if="imagePreviewSrc"
+            class="image-preview-full"
+            :src="imagePreviewSrc"
+            :alt="imagePreviewAlt"
+          />
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -248,8 +303,18 @@ const isAdminAuthenticated = ref(false)
 const isAdminSigningIn = ref(false)
 const adminMessage = ref('')
 const activeViewMode = ref('stock')
+const isImagePreviewOpen = ref(false)
+const imagePreviewSrc = ref('')
+const imagePreviewAlt = ref('Prikaz slike proizvoda')
 
 const baseStockColumns = [
+  {
+    name: 'slika',
+    label: 'Slika',
+    field: 'slika_rel_path',
+    align: 'left',
+    sortable: false,
+  },
   {
     name: 'web_id',
     label: 'web-id',
@@ -268,16 +333,16 @@ const baseStockColumns = [
       return Number.isFinite(parsed) && parsed > 0 ? '#' + Math.trunc(parsed) : ''
     },
   },
+  { name: 'sifra', label: 'Sifra', field: 'sifra', align: 'left', sortable: true },
+  { name: 'tip', label: 'Tip', field: 'tip', align: 'left', sortable: true },
   {
     name: 'cena',
-    label: 'Cena',
+    label: 'Cena evra',
     field: 'cena',
     align: 'left',
     sortable: true,
     format: (value) => formatPrice(value),
   },
-  { name: 'sifra', label: 'Sifra', field: 'sifra', align: 'left', sortable: true },
-  { name: 'tip', label: 'Tip', field: 'tip', align: 'left', sortable: true },
   { name: 'sirina', label: 'Sirina', field: 'sirina', align: 'left', sortable: true },
   { name: 'visina', label: 'Visina', field: 'visina', align: 'left', sortable: true },
   {
@@ -303,7 +368,15 @@ const baseStockColumns = [
 const stockColumns = computed(() =>
   isAdminAuthenticated.value
     ? baseStockColumns
-    : baseStockColumns.filter((column) => column.name !== 'actions'),
+    : baseStockColumns.filter(
+        (column) =>
+          column.name !== 'actions' &&
+          column.name !== 'web_id' &&
+          column.name !== 'web_id_order' &&
+          column.name !== 'tip' &&
+          column.name !== 'sirina' &&
+          column.name !== 'visina',
+      ),
 )
 
 const tableTitle = computed(() =>
@@ -388,12 +461,72 @@ function canMergeWithPreviousMain(product) {
   return Number(product.can_merge_with_previous_main) === 1
 }
 
+function onMainProductRowClick(rowId) {
+  if (!isAdminAuthenticated.value) {
+    return
+  }
+
+  toggleExpandedRow(rowId)
+}
+
 function toggleExpandedRow(rowId) {
   if (!hasChildProductsInStock(rowId)) {
     return
   }
 
   expandedRowId.value = sameId(expandedRowId.value, rowId) ? null : normalizeId(rowId)
+}
+
+function productImageSrc(relPath) {
+  const name = String(relPath || '').trim()
+  if (!name) {
+    return ''
+  }
+
+  return '/uploads/product-images/' + encodeURIComponent(name)
+}
+
+function openImagePreview(relPath, sifra) {
+  const src = productImageSrc(relPath)
+  if (!src) {
+    return
+  }
+
+  imagePreviewSrc.value = src
+  imagePreviewAlt.value = 'Proizvod ' + String(sifra || '').trim()
+  isImagePreviewOpen.value = true
+}
+
+async function onAdminProductImageSelected(productId, file) {
+  if (!file || !isAdminAuthenticated.value) {
+    return
+  }
+
+  importMessage.value = ''
+
+  try {
+    const buffer = await file.arrayBuffer()
+    const response = await fetch(
+      '/api/products/' + encodeURIComponent(productId) + '/image',
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          ...getAdminHeaders(),
+        },
+        body: buffer,
+      },
+    )
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(data?.message || 'HTTP ' + response.status)
+    }
+
+    importMessage.value = 'Slika je sacuvana.'
+    await loadProducts()
+  } catch (error) {
+    importMessage.value = 'Neuspesan upload slike: ' + error.message
+  }
 }
 
 function formatDateTime(value) {
@@ -507,6 +640,7 @@ function signOutAdmin() {
   adminPassword.value = ''
   adminPasswordInput.value = ''
   activeViewMode.value = 'stock'
+  expandedRowId.value = null
   adminMessage.value = 'Admin je izlogovan.'
 }
 
@@ -750,6 +884,52 @@ onMounted(loadProducts)
 
 .products-table :deep(.row-expandable) {
   cursor: pointer;
+}
+
+.product-image-cell {
+  min-width: 120px;
+  max-width: 200px;
+}
+
+.product-image-thumb {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  max-height: 120px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid #c8acef;
+  background: #ffffff;
+  cursor: zoom-in;
+}
+
+.product-image-thumb:hover {
+  border-color: #7b5bc7;
+  box-shadow: 0 0 0 2px rgba(123, 91, 199, 0.15);
+}
+
+.image-preview-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.image-preview-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.image-preview-full {
+  max-width: 100%;
+  max-height: calc(100vh - 120px);
+  object-fit: contain;
+}
+
+.product-image-placeholder {
+  padding: 8px 4px;
+  text-align: center;
 }
 
 @media (max-width: 900px) {

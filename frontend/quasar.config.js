@@ -78,6 +78,10 @@ export default defineConfig((/* ctx */) => {
           target: 'http://localhost:3001',
           changeOrigin: true,
         },
+        '/uploads': {
+          target: 'http://localhost:3001',
+          changeOrigin: true,
+        },
       },
       // https: true,
       open: true, // opens browser window automatically

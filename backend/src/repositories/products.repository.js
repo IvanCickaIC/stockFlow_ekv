@@ -2,8 +2,10 @@ const {
   INSERT_PRODUCT,
   SELECT_MAIN_PRODUCT_FOR_MERGE,
   SELECT_PREVIOUS_MAIN_PRODUCT,
+  SELECT_PRODUCT_FOR_IMAGE,
   SELECT_PRODUCTS,
   UPDATE_PARENT_PRODUCT,
+  UPDATE_PRODUCT_IMAGE,
   UPDATE_PRODUCT_PRICE
 } = require("../db/queries/products.queries");
 const {
@@ -182,6 +184,21 @@ async function updateProductPrice(payload) {
   return { status: "ok", productId: payload.productId, cena: payload.cena };
 }
 
+async function getProductForImageUpdate(productId) {
+  const [rows] = await dbPool.execute(SELECT_PRODUCT_FOR_IMAGE, [productId]);
+  return rows.length ? rows[0] : null;
+}
+
+async function updateProductImagePath(productId, relativePath) {
+  const [result] = await dbPool.execute(UPDATE_PRODUCT_IMAGE, [relativePath, productId]);
+
+  if (result.affectedRows === 0) {
+    return { status: "not_found" };
+  }
+
+  return { status: "ok", productId, slika_rel_path: relativePath };
+}
+
 module.exports = {
   createProduct,
   listProducts,
@@ -189,5 +206,7 @@ module.exports = {
   listProductSales,
   returnSoldItemToStock,
   mergeMainProductWithPreviousMain,
-  updateProductPrice
+  updateProductPrice,
+  getProductForImageUpdate,
+  updateProductImagePath
 };

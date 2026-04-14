@@ -115,6 +115,18 @@ function validatePriceBody(body) {
   };
 }
 
+function validateImageParams(params) {
+  const productId = parsePositiveInt(params.productId);
+  if (productId === null) {
+    return { valid: false, message: "productId must be a positive integer" };
+  }
+
+  return {
+    valid: true,
+    value: { productId }
+  };
+}
+
 module.exports = {
   validateProductsQuery,
   validateSellParams,
@@ -123,5 +135,6 @@ module.exports = {
   validateReturnSaleParams,
   validateMergeParams,
   validatePriceParams,
-  validatePriceBody
+  validatePriceBody,
+  validateImageParams
 };
