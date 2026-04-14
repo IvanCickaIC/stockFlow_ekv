@@ -1,6 +1,8 @@
 # Frontend Dokumentacija
 
-Ovaj dokument opisuje trenutni frontend prikaz u `frontend/src/pages/IndexPage.vue`.
+Ovaj dokument opisuje trenutni frontend prikaz u dve stranice:
+- javna strana: `frontend/src/pages/IndexPage.vue`
+- admin strana: `frontend/src/pages/AdminPage.vue` na ruti `/admin`
 
 ## Stack
 
@@ -9,9 +11,14 @@ Ovaj dokument opisuje trenutni frontend prikaz u `frontend/src/pages/IndexPage.v
 
 ## Glavni prikaz
 
-Frontend ima dve admin kontrolisane forme prikaza:
-- `Stanje proizvoda`
-- `Prodati proizvodi`
+Javna strana prikazuje samo stanje proizvoda, bez admin login forme.
+
+Admin strana na `/admin` prikazuje:
+- login
+- stanje proizvoda
+- prodatu istoriju
+- import po Web-ID
+- cenu i sliku
 
 Header prikazuje:
 - centralni naslov strane
@@ -27,7 +34,7 @@ Osnovno ponasanje:
 
 ### Expand child redova
 
-U admin modu glavni red se moze kliknuti i otvoriti child stavke:
+Na admin strani glavni red se moze kliknuti i otvoriti child stavke:
 - prikazuje se jedan expanded red u istom trenutku
 - ponovni klik zatvara red
 - child prikaz pokazuje `sifra`, opcioni `tip`, i `komada`
@@ -35,11 +42,14 @@ U admin modu glavni red se moze kliknuti i otvoriti child stavke:
 
 ## Admin akcije u tabeli stanja
 
-Dostupno samo kada je admin ulogovan:
+Dostupno samo na `/admin` i kada je admin ulogovan:
 - `Prodaj 1`
-- `Spoji sa glavnim iznad` (kada je red validan za spajanje)
 - unos i cuvanje cene (`Sacuvaj`)
 - upload nove slike (`q-file`)
+
+Spajanje glavne numericke sifre je automatsko tokom importa:
+- nema rucnog dugmeta za spajanje
+- ciljni roditelj je glavni element sa istim `#` (`web_id_order`)
 
 ## Prikaz slike
 

@@ -10,7 +10,7 @@ Backend je Express API sa MySQL bazom i podrzava:
 - admin prodaju i vracanje prodatih stavki
 - admin upload slike proizvoda
 - admin update cene
-- admin manuelno spajanje glavne sifre sa prethodnim glavnim proizvodom
+- automatsko spajanje glavne numericke sifre sa glavnim proizvodom istog `#` (`web_id_order`) tokom importa
 
 ## Pokretanje i env
 
@@ -99,6 +99,13 @@ Ako isti Web-ID vec postoji u `import_batches.web_id`, vraca se `409`.
 Primer poruke:
 - `Nije moguce ponovo ubaciti Web-ID <value>, vec postoji u bazi.`
 
+#### Auto-spajanje glavne numericke sifre
+
+Tokom importa:
+- stavka koja je oznacena kao glavni proizvod i ima numericku `sifra` vrednost automatski postaje child kada postoji glavni proizvod sa istim `#` (`web_id_order`)
+- fallback je numericka vrednost `sifra` kada `web_id_order` nije pouzdan
+- nema potrebe za rucnim klikom za spajanje na frontendu
+
 ### Lista proizvoda
 
 - `GET /api/products?limit=1000`
@@ -131,7 +138,7 @@ Svi admin endpointi traze header:
 - `PUT /api/products/:productId/price`
 - cena moze biti broj >= 0 ili `null`
 
-5. Spajanje sa prethodnim glavnim proizvodom
+5. Spajanje sa prethodnim glavnim proizvodom (legacy/admin endpoint)
 - `POST /api/products/:productId/merge-with-previous-main`
 - vazi samo za glavne proizvode (`parent_product_id IS NULL`) sa numerickom sifrom
 

@@ -18,6 +18,14 @@ function countMainItems(products) {
   return products.filter((item) => item.isMainItem).length;
 }
 
+function isNumericSifra(value) {
+  if (value === null || value === undefined) {
+    return false;
+  }
+
+  return /^[0-9]+$/.test(String(value).trim());
+}
+
 async function importFromWebId(requestedWebId) {
   const connection = await dbPool.getConnection();
 
@@ -43,16 +51,42 @@ async function importFromWebId(requestedWebId) {
     });
 
     let currentParentId = null;
+    const mainProductIdByOrder = new Map();
     for (const product of products) {
+      const normalizedWebIdOrder = Number(product.webIdOrder);
+      const hasWebIdOrder = Number.isFinite(normalizedWebIdOrder) && normalizedWebIdOrder > 0;
+      const normalizedNumericSifra = isNumericSifra(product.sifra) ? Number(product.sifra) : null;
+      const hasNumericSifraOrder = Number.isFinite(normalizedNumericSifra) && normalizedNumericSifra > 0;
+      const sameOrderMainParentId = hasWebIdOrder
+        ? mainProductIdByOrder.get(normalizedWebIdOrder) ||
+          (hasNumericSifraOrder ? mainProductIdByOrder.get(normalizedNumericSifra) : null) ||
+          null
+        : hasNumericSifraOrder
+          ? mainProductIdByOrder.get(normalizedNumericSifra) || null
+        : null;
+      const shouldAutoAttachToPreviousMain =
+        product.isMainItem && isNumericSifra(product.sifra) && sameOrderMainParentId !== null;
+      const parentProductId = shouldAutoAttachToPreviousMain
+        ? sameOrderMainParentId
+        : product.isMainItem
+          ? null
+          : currentParentId;
+
       const createdProductId = await createProduct(connection, {
         ...product,
         importBatchId,
-        parentProductId: product.isMainItem ? null : currentParentId,
+        parentProductId,
         webIdOrder: product.isMainItem ? product.webIdOrder : null
       });
 
-      if (product.isMainItem) {
+      if (product.isMainItem && !shouldAutoAttachToPreviousMain) {
         currentParentId = createdProductId;
+        if (hasWebIdOrder) {
+          mainProductIdByOrder.set(normalizedWebIdOrder, createdProductId);
+        }
+        if (hasNumericSifraOrder) {
+          mainProductIdByOrder.set(normalizedNumericSifra, createdProductId);
+        }
       }
     }
 
