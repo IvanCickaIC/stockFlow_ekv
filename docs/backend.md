@@ -145,13 +145,16 @@ Svi admin endpointi traze header:
   "quantity": 1
 }
 ```
+- ako proizvod ima `web_id_order`, prodaja ide grupno za sve stavke sa istim `web_id_order` (jedna akcija prodaje vise sifara zajedno)
 
 2. Istorija prodaje
 - `GET /api/products/sales?limit=1000`
 - vraca samo nevracene prodaje (`returned_at IS NULL`)
+- grupne prodaje su spojene u jedan red sa `sifra_snapshot` formatom `sifra1 + sifra2 + ...`
 
 3. Vracanje na stanje
 - `POST /api/products/sales/:saleId/return`
+- za grupnu prodaju vraca celu grupu zajedno (sve redove iz iste prodaje)
 
 4. Cuvanje cene
 - `PUT /api/products/:productId/price`

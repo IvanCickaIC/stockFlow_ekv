@@ -72,8 +72,8 @@ export function useProductsCatalog() {
         return Number.isFinite(parsed) && parsed > 0 ? '#' + Math.trunc(parsed) : ''
       },
     },
-    { name: 'sifra', label: 'Sifra', field: 'sifra', align: 'left', sortable: true },
-    { name: 'tip', label: 'Tip', field: 'tip', align: 'left', sortable: true },
+    { name: 'sifra', label: 'Sifra', field: (row) => row.sifra_display || row.sifra, align: 'left', sortable: true },
+    { name: 'tip', label: 'Tip', field: (row) => row.tip_display || row.tip, align: 'left', sortable: true },
     {
       name: 'cena',
       label: 'Cena evra',
@@ -119,9 +119,35 @@ export function useProductsCatalog() {
     activeViewMode.value === 'stock' ? 'Stanje proizvoda' : 'Prodati proizvodi',
   )
 
-  const mainProductsInStock = computed(() =>
-    products.value.filter((product) => product.parent_product_id === null && Number(product.komada) > 0),
-  )
+  const mainProductsInStock = computed(() => {
+    const mains = products.value.filter(
+      (product) => product.parent_product_id === null && Number(product.komada) > 0,
+    )
+    const grouped = []
+    const takenByGroupKey = new Set()
+
+    for (const product of mains) {
+      const groupKey = getOrderGroupKey(product)
+      if (!groupKey) {
+        grouped.push({ ...product, group_main_ids: [product.id] })
+        continue
+      }
+
+      if (takenByGroupKey.has(groupKey)) {
+        continue
+      }
+
+      const sameGroup = mains.filter((row) => getOrderGroupKey(row) === groupKey)
+      const leader = sameGroup[0] || product
+      grouped.push({
+        ...leader,
+        group_main_ids: sameGroup.map((row) => row.id),
+      })
+      takenByGroupKey.add(groupKey)
+    }
+
+    return grouped
+  })
 
   const salesColumns = [
     { name: 'id', label: 'ID', field: 'id', align: 'left', sortable: true },
@@ -152,6 +178,56 @@ export function useProductsCatalog() {
     },
   ]
 
+  function getOrderGroupKey(product) {
+    const order = Number(product?.web_id_order)
+    if (!Number.isFinite(order) || order <= 0) {
+      return null
+    }
+
+    return String(order)
+  }
+
+  function attachGroupedDisplayValues(items) {
+    const groupedSifraByKey = new Map()
+    const groupedTipByKey = new Map()
+
+    for (const product of items) {
+      const groupKey = getOrderGroupKey(product)
+      if (!groupKey) {
+        continue
+      }
+
+      const current = groupedSifraByKey.get(groupKey) || []
+      const sifra = String(product.sifra || '').trim()
+      if (sifra) {
+        current.push(sifra)
+      }
+      groupedSifraByKey.set(groupKey, current)
+
+      const currentTips = groupedTipByKey.get(groupKey) || []
+      const tip = String(product.tip || '').trim()
+      if (tip) {
+        currentTips.push(tip)
+      }
+      groupedTipByKey.set(groupKey, currentTips)
+    }
+
+    return items.map((product) => {
+      const groupKey = getOrderGroupKey(product)
+      if (!groupKey) {
+        return { ...product, sifra_display: product.sifra, tip_display: product.tip }
+      }
+
+      const joinedSifre = Array.from(new Set(groupedSifraByKey.get(groupKey) || []))
+      const joinedTips = Array.from(new Set(groupedTipByKey.get(groupKey) || []))
+      return {
+        ...product,
+        sifra_display: joinedSifre.length ? joinedSifre.join(' + ') : product.sifra,
+        tip_display: joinedTips.length ? joinedTips.join(' + ') : product.tip,
+      }
+    })
+  }
+
   function formatKomada(value) {
     const parsed = Number(value)
     return Number.isFinite(parsed) ? Math.trunc(parsed) : ''
@@ -176,8 +252,12 @@ export function useProductsCatalog() {
   }
 
   function getChildProductsInStock(parentId) {
+    const mainRow = mainProductsInStock.value.find((row) => sameId(row.id, parentId))
+    const parentIds = Array.isArray(mainRow?.group_main_ids) ? mainRow.group_main_ids : [parentId]
     return products.value.filter(
-      (product) => sameId(product.parent_product_id, parentId) && Number(product.komada) > 0,
+      (product) =>
+        parentIds.some((candidateId) => sameId(product.parent_product_id, candidateId)) &&
+        Number(product.komada) > 0,
     )
   }
 
@@ -286,7 +366,7 @@ export function useProductsCatalog() {
       }
 
       const data = await response.json()
-      products.value = Array.isArray(data) ? data : []
+      products.value = attachGroupedDisplayValues(Array.isArray(data) ? data : [])
       const nextDraft = {}
       for (const product of products.value) {
         const parsedPrice = Number(product.cena)

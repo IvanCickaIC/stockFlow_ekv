@@ -1,4 +1,4 @@
-const LATEST_DB_VERSION = 2;
+const LATEST_DB_VERSION = 3;
 
 const migrations = [
   {
@@ -89,6 +89,27 @@ const migrations = [
         SET path = CONCAT('/mnt/Slike/lager/', path)
         WHERE path NOT LIKE '/%'
       `);
+    }
+  },
+  {
+    version: 3,
+    description: "Add sale_group_key for grouped sell/return",
+    up: async (connection) => {
+      const [columns] = await connection.query("SHOW COLUMNS FROM product_sales LIKE 'sale_group_key'");
+      if (columns.length === 0) {
+        await connection.query(`
+          ALTER TABLE product_sales
+          ADD COLUMN sale_group_key VARCHAR(64) NULL AFTER quantity
+        `);
+      }
+
+      const [indexes] = await connection.query("SHOW INDEX FROM product_sales WHERE Key_name = 'idx_product_sales_sale_group_key'");
+      if (indexes.length === 0) {
+        await connection.query(`
+          ALTER TABLE product_sales
+          ADD INDEX idx_product_sales_sale_group_key (sale_group_key)
+        `);
+      }
     }
   }
 ];

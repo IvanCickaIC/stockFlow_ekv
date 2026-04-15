@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const {
   DELETE_PRODUCT_BY_ID,
   INSERT_PRODUCT,
@@ -14,10 +15,12 @@ const {
 } = require("../db/queries/product-images.queries");
 const {
   INSERT_PRODUCT_SALE,
-  MARK_SALE_AS_RETURNED,
+  MARK_SALE_GROUP_AS_RETURNED,
   RESTORE_PRODUCT_QUANTITY,
   SELECT_PRODUCT_FOR_SALE,
-  SELECT_SALE_FOR_RETURN,
+  SELECT_SALE_GROUP_FOR_RETURN,
+  SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE,
+  SELECT_SALE_HEADER_FOR_RETURN,
   SELECT_PRODUCT_SALES,
   UPDATE_PRODUCT_QUANTITY
 } = require("../db/queries/product-sales.queries");
@@ -82,8 +85,20 @@ async function sellProductAndStoreHistory(payload) {
     }
 
     const product = productRows[0];
-    const currentQuantity = Number(product.komada);
-    if (!Number.isFinite(currentQuantity) || currentQuantity < payload.quantity) {
+    const productOrder = Number(product.web_id_order);
+    const hasGroupOrder = Number.isFinite(productOrder) && productOrder > 0;
+    const [groupRows] = hasGroupOrder
+      ? await connection.execute(SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE, [productOrder])
+      : [[product]];
+    const saleRows = groupRows.length ? groupRows : [product];
+
+    const insufficientRow = saleRows.find((row) => {
+      const rowQuantity = Number(row.komada);
+      return !Number.isFinite(rowQuantity) || rowQuantity < payload.quantity;
+    });
+
+    if (insufficientRow) {
+      const currentQuantity = Number(insufficientRow.komada);
       await connection.rollback();
       return {
         status: "insufficient_quantity",
@@ -91,15 +106,25 @@ async function sellProductAndStoreHistory(payload) {
       };
     }
 
-    await connection.execute(UPDATE_PRODUCT_QUANTITY, [payload.quantity, payload.productId]);
-    await connection.execute(INSERT_PRODUCT_SALE, [payload.productId, product.sifra, payload.quantity]);
+    const saleGroupKey = crypto.randomBytes(12).toString("hex");
+    for (const row of saleRows) {
+      await connection.execute(UPDATE_PRODUCT_QUANTITY, [payload.quantity, row.id]);
+      await connection.execute(INSERT_PRODUCT_SALE, [
+        row.id,
+        row.sifra,
+        payload.quantity,
+        saleGroupKey
+      ]);
+    }
     await connection.commit();
 
+    const soldProduct = saleRows.find((row) => Number(row.id) === Number(payload.productId)) || saleRows[0];
+    const soldProductQuantity = Number(soldProduct.komada);
     return {
       status: "ok",
       productId: payload.productId,
       soldQuantity: payload.quantity,
-      remainingQuantity: currentQuantity - payload.quantity
+      remainingQuantity: soldProductQuantity - payload.quantity
     };
   } catch (error) {
     await connection.rollback();
@@ -119,23 +144,44 @@ async function returnSoldItemToStock(payload) {
 
   try {
     await connection.beginTransaction();
-    const [saleRows] = await connection.execute(SELECT_SALE_FOR_RETURN, [payload.saleId]);
+    const [saleHeaderRows] = await connection.execute(SELECT_SALE_HEADER_FOR_RETURN, [payload.saleId]);
+
+    if (saleHeaderRows.length === 0) {
+      await connection.rollback();
+      return { status: "sale_not_found" };
+    }
+
+    const saleHeader = saleHeaderRows[0];
+    const saleGroupKey = saleHeader.sale_group_key ? String(saleHeader.sale_group_key) : null;
+    const [saleRows] = await connection.execute(SELECT_SALE_GROUP_FOR_RETURN, [
+      saleGroupKey,
+      payload.saleId,
+      saleGroupKey,
+      saleGroupKey
+    ]);
 
     if (saleRows.length === 0) {
       await connection.rollback();
       return { status: "sale_not_found" };
     }
 
-    const sale = saleRows[0];
-    await connection.execute(RESTORE_PRODUCT_QUANTITY, [sale.quantity, sale.product_id]);
-    await connection.execute(MARK_SALE_AS_RETURNED, [payload.saleId]);
+    for (const saleRow of saleRows) {
+      await connection.execute(RESTORE_PRODUCT_QUANTITY, [saleRow.quantity, saleRow.product_id]);
+    }
+    await connection.execute(MARK_SALE_GROUP_AS_RETURNED, [
+      saleGroupKey,
+      payload.saleId,
+      saleGroupKey,
+      saleGroupKey
+    ]);
     await connection.commit();
 
+    const restoredQuantity = saleRows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
     return {
       status: "ok",
       saleId: payload.saleId,
-      productId: sale.product_id,
-      restoredQuantity: Number(sale.quantity)
+      productId: Number(saleRows[0].product_id),
+      restoredQuantity
     };
   } catch (error) {
     await connection.rollback();

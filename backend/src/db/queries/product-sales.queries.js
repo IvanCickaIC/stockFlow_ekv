@@ -1,11 +1,25 @@
 const SELECT_PRODUCT_FOR_SALE = `
   SELECT
     id,
+    import_batch_id,
+    web_id_order,
     sifra,
     komada
   FROM products
   WHERE id = ?
   LIMIT 1
+  FOR UPDATE
+`;
+
+const SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE = `
+  SELECT
+    id,
+    sifra,
+    komada
+  FROM products
+  WHERE web_id_order = ?
+    AND web_id_order IS NOT NULL
+  ORDER BY id ASC
   FOR UPDATE
 `;
 
@@ -25,49 +39,73 @@ const INSERT_PRODUCT_SALE = `
   INSERT INTO product_sales (
     product_id,
     sifra_snapshot,
-    quantity
-  ) VALUES (?, ?, ?)
+    quantity,
+    sale_group_key
+  ) VALUES (?, ?, ?, ?)
 `;
 
 const SELECT_PRODUCT_SALES = `
   SELECT
-    ps.id,
-    ps.product_id,
-    ps.sifra_snapshot,
-    ps.quantity,
-    ps.sold_at,
+    MIN(ps.id) AS id,
+    MIN(ps.product_id) AS product_id,
+    GROUP_CONCAT(ps.sifra_snapshot ORDER BY ps.id SEPARATOR ' + ') AS sifra_snapshot,
+    MIN(ps.quantity) AS quantity,
+    MIN(ps.sold_at) AS sold_at,
     ib.web_id
   FROM product_sales ps
   INNER JOIN products p ON p.id = ps.product_id
   INNER JOIN import_batches ib ON ib.id = p.import_batch_id
   WHERE ps.returned_at IS NULL
-  ORDER BY ps.sold_at DESC, ps.id DESC
+  GROUP BY
+    ib.web_id,
+    COALESCE(ps.sale_group_key, CONCAT('single:', ps.id))
+  ORDER BY MIN(ps.sold_at) DESC, MIN(ps.id) DESC
   LIMIT ?
 `;
 
-const SELECT_SALE_FOR_RETURN = `
+const SELECT_SALE_HEADER_FOR_RETURN = `
   SELECT
     id,
-    product_id,
-    quantity
+    sale_group_key
   FROM product_sales
   WHERE id = ? AND returned_at IS NULL
   LIMIT 1
   FOR UPDATE
 `;
 
-const MARK_SALE_AS_RETURNED = `
+const SELECT_SALE_GROUP_FOR_RETURN = `
+  SELECT
+    id,
+    product_id,
+    quantity
+  FROM product_sales
+  WHERE (
+      (? IS NULL AND id = ?)
+      OR (? IS NOT NULL AND sale_group_key = ?)
+    )
+    AND returned_at IS NULL
+  ORDER BY id ASC
+  FOR UPDATE
+`;
+
+const MARK_SALE_GROUP_AS_RETURNED = `
   UPDATE product_sales
   SET returned_at = CURRENT_TIMESTAMP
-  WHERE id = ?
+  WHERE (
+      (? IS NULL AND id = ?)
+      OR (? IS NOT NULL AND sale_group_key = ?)
+    )
+    AND returned_at IS NULL
 `;
 
 module.exports = {
   SELECT_PRODUCT_FOR_SALE,
+  SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE,
   UPDATE_PRODUCT_QUANTITY,
   RESTORE_PRODUCT_QUANTITY,
   INSERT_PRODUCT_SALE,
   SELECT_PRODUCT_SALES,
-  SELECT_SALE_FOR_RETURN,
-  MARK_SALE_AS_RETURNED
+  SELECT_SALE_HEADER_FOR_RETURN,
+  SELECT_SALE_GROUP_FOR_RETURN,
+  MARK_SALE_GROUP_AS_RETURNED
 };

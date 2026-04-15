@@ -29,6 +29,8 @@ Header prikazuje:
 Osnovno ponasanje:
 - podaci se ucitavaju sa `GET /api/products?limit=1000`
 - prikazuju se glavni proizvodi (`parent_product_id === null`) koji imaju stanje (`komada > 0`)
+- za glavne proizvode koji dele isti `web_id_order`, kolone `Sifra` i `Tip` prikazuju spojene vrednosti (`v1 + v2 + ...`)
+- za isti `web_id_order` prikazuje se samo jedan red (nema duplikata `#`)
 - postoji lokalni filter po tekstu (`q-table` filter)
 - stil tabele je prilagodjen radi bolje citljivosti
 
@@ -61,7 +63,9 @@ Spajanje glavne numericke sifre je automatsko tokom importa:
 
 Admin prikaz prodaje:
 - ucitavanje sa `GET /api/products/sales?limit=1000`
+- grupno prodate stavke se vide kao jedan red sa spojenim siframa (`+`)
 - akcija `Vrati na stanje` zove `POST /api/products/sales/:saleId/return`
+- vracanje radi nad celom grupom kada je prodaja grupna
 
 ## Vidljivost kolona za gosta
 
