@@ -25,7 +25,7 @@ const SELECT_PRODUCTS = `
     p.visina,
     p.komada,
     (
-      SELECT GROUP_CONCAT(sub.rel_path ORDER BY sub.id SEPARATOR '|||__IMGSEP__|||')
+      SELECT GROUP_CONCAT(sub.path ORDER BY sub.id SEPARATOR '|||__IMGSEP__|||')
       FROM product_images sub
       WHERE sub.product_id = p.id
     ) AS slika_rel_paths_packed,

@@ -1,7 +1,7 @@
 const {
   DELETE_IMPORT_BATCH_BY_ID,
   INSERT_IMPORT_BATCH,
-  SELECT_IMAGE_REL_PATHS_FOR_IMPORT_BATCH,
+  SELECT_IMAGE_PATHS_FOR_IMPORT_BATCH,
   SELECT_IMPORT_BATCH_BY_WEB_ID
 } = require("../db/queries/import-batch.queries");
 const { dbPool } = require("../db/pool");
@@ -21,9 +21,9 @@ async function findImportBatchByWebId(connection, webId) {
   return rows[0] || null;
 }
 
-async function selectImageRelPathsForImportBatch(batchId) {
-  const [rows] = await dbPool.execute(SELECT_IMAGE_REL_PATHS_FOR_IMPORT_BATCH, [batchId]);
-  return rows.map((r) => String(r.rel_path));
+async function selectImagePathsForImportBatch(batchId) {
+  const [rows] = await dbPool.execute(SELECT_IMAGE_PATHS_FOR_IMPORT_BATCH, [batchId]);
+  return rows.map((r) => String(r.path));
 }
 
 async function deleteImportBatchById(batchId) {
@@ -34,6 +34,6 @@ async function deleteImportBatchById(batchId) {
 module.exports = {
   createImportBatch,
   findImportBatchByWebId,
-  selectImageRelPathsForImportBatch,
+  selectImagePathsForImportBatch,
   deleteImportBatchById
 };

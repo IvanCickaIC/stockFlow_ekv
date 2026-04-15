@@ -25,7 +25,13 @@ export function useProductsCatalog() {
   const imagePreviewAlt = ref('Prikaz slike proizvoda')
 
   function productImageSrc(relPath) {
-    const name = String(relPath || '').trim()
+    const rawPath = String(relPath || '').trim()
+    if (!rawPath) {
+      return ''
+    }
+
+    const normalized = rawPath.replace(/\\/g, '/')
+    const name = normalized.split('/').pop() || ''
     if (!name) {
       return ''
     }

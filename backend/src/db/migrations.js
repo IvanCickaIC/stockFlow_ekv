@@ -1,4 +1,4 @@
-const LATEST_DB_VERSION = 1;
+const LATEST_DB_VERSION = 2;
 
 const migrations = [
   {
@@ -46,7 +46,7 @@ const migrations = [
         CREATE TABLE IF NOT EXISTS product_images (
           id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
           product_id BIGINT UNSIGNED NOT NULL,
-          rel_path VARCHAR(255) NOT NULL,
+          path VARCHAR(255) NOT NULL,
           CONSTRAINT fk_product_images_product
             FOREIGN KEY (product_id) REFERENCES products(id)
             ON DELETE CASCADE,
@@ -69,6 +69,25 @@ const migrations = [
           INDEX idx_product_sales_sold_at (sold_at),
           INDEX idx_product_sales_returned_at (returned_at)
         )
+      `);
+    }
+  },
+  {
+    version: 2,
+    description: "Rename product_images.rel_path to path",
+    up: async (connection) => {
+      const [columns] = await connection.query("SHOW COLUMNS FROM product_images LIKE 'rel_path'");
+      if (columns.length > 0) {
+        await connection.query(`
+          ALTER TABLE product_images
+          CHANGE COLUMN rel_path path VARCHAR(255) NOT NULL
+        `);
+      }
+
+      await connection.query(`
+        UPDATE product_images
+        SET path = CONCAT('/mnt/Slike/lager/', path)
+        WHERE path NOT LIKE '/%'
       `);
     }
   }

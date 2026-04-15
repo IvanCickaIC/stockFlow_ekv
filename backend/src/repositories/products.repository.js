@@ -218,14 +218,14 @@ async function getProductForImageUpdate(productId) {
   return rows.length ? rows[0] : null;
 }
 
-async function insertProductImageAndSyncPrimary(productId, relativePath) {
+async function insertProductImageAndSyncPrimary(productId, imagePath) {
   const connection = await dbPool.getConnection();
 
   try {
     await connection.beginTransaction();
-    await connection.execute(INSERT_PRODUCT_IMAGE, [productId, relativePath]);
+    await connection.execute(INSERT_PRODUCT_IMAGE, [productId, imagePath]);
     const [pathRows] = await connection.execute(SELECT_PRODUCT_IMAGE_PATHS, [productId]);
-    const paths = pathRows.map((r) => String(r.rel_path));
+    const paths = pathRows.map((r) => String(r.path));
     await connection.commit();
 
     const first = paths.length ? paths[0] : null;
@@ -240,7 +240,7 @@ async function insertProductImageAndSyncPrimary(productId, relativePath) {
 
 async function deleteProductById(productId) {
   const [pathRows] = await dbPool.execute(SELECT_PRODUCT_IMAGE_PATHS, [productId]);
-  const paths = pathRows.map((r) => String(r.rel_path));
+  const paths = pathRows.map((r) => String(r.path));
   const [result] = await dbPool.execute(DELETE_PRODUCT_BY_ID, [productId]);
 
   if (result.affectedRows === 0) {

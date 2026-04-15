@@ -5,8 +5,9 @@ Ovo je pojednostavljena dokumentacija za projekat.
 ## Sta prvo citati
 
 1. `backend.md` - kompletan backend pregled (API, import, admin akcije, slike, migracije).
-2. `frontend.md` - ponasanje glavne stranice i tabela prikaza.
-3. `../README.md` - pokretanje projekta i osnovni workspace pregled.
+2. `api-integration.md` - precizan ugovor za druge programe i AI agente koji treba da citaju ili upisuju preko API-ja.
+3. `frontend.md` - ponasanje glavne stranice i tabela prikaza.
+4. `../README.md` - pokretanje projekta i osnovni workspace pregled.
 
 ## Cilj ove strukture
 

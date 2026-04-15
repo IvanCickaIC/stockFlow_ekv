@@ -29,13 +29,15 @@ Opciono:
 - `WEB_ID_BASE_URL` (podrazumevano: `http://localhost:8080`)
 - `WEB_ID_TIMEOUT_MS` (podrazumevano: `10000`)
 - `PRODUCT_IMAGE_MAX_BYTES` (podrazumevano: `5242880` = 5 MB)
+- `IMAGE_DB_BASE_PATH` (podrazumevano: `/mnt/Slike/lager`)
 
 ## Migracije i baza
 
 Migracije su u `backend/src/db/migrations.js` sa rastucim `version`.
 
-- `LATEST_DB_VERSION = 1`
+- `LATEST_DB_VERSION = 2`
 - **Puna sema u jednom koraku** (`version: 1`): `import_batches`, `products` (bez kolone za sliku), `product_images`, `product_sales`
+- `version: 2` menja kolonu `product_images.rel_path` u `product_images.path`
 - Za potpuno cist pocetak: obrisi sve tabele u bazi (ukljucujuci `schema_version`) ili napravi praznu bazu, pa pokreni backend da se migracija izvrsi od nule
 
 ### Brisanja (CASCADE)
@@ -68,7 +70,7 @@ Migracije su u `backend/src/db/migrations.js` sa rastucim `version`.
 3. `product_images`
 - `id`
 - `product_id` (FK na `products`, `ON DELETE CASCADE`)
-- `rel_path` (naziv fajla u `backend/storage/product-images/`)
+- `path` (apsolutna putanja koja se cuva u bazi, npr. `/mnt/Slike/lager/product-1-abc.png`)
 
 4. `product_sales`
 - `id`
@@ -107,7 +109,7 @@ Kada je `totalItems` jednako `0`, odgovor dodaje polje `warning` (npr. prazan ni
 Brisanje import batch-a (admin, isti `x-admin-password` header):
 
 - `DELETE /api/web-id/batches/:batchId`
-- pre brisanja reda u `import_batches` prikupljaju se sve `rel_path` iz `product_images` za proizvode tog batch-a; nakon `DELETE` (CASCADE u bazi) obrisu se i odgovarajuci fajlovi iz `backend/storage/product-images/`
+- pre brisanja reda u `import_batches` prikupljaju se svi `path` zapisi iz `product_images`; nakon `DELETE` (CASCADE u bazi) obrisu se i odgovarajuci fajlovi iz direktorijuma definisanog sa `IMAGE_DB_BASE_PATH`
 
 #### Zastita od duplog importa
 
@@ -174,7 +176,8 @@ Svi admin endpointi traze header:
 
 ## Slike proizvoda
 
-- slike se cuvaju u: `backend/storage/product-images/`
+- fizicki fajlovi se cuvaju u direktorijumu iz `IMAGE_DB_BASE_PATH` (npr. `/mnt/Slike/lager`)
+- u bazi (`product_images.path`) se cuva apsolutna putanja za klijenta iz `IMAGE_DB_BASE_PATH` (npr. `/mnt/Slike/lager/<filename>`)
 - javni URL: `/uploads/product-images/<filename>`
 - galerija iskljucivo u tabeli `product_images`
 - `GET /api/products` vraca `slika_rel_paths` (niz, redosled po `product_images.id`) i `slika_rel_path` kao prvu stavku niza (nema odvojene kolone u `products`)

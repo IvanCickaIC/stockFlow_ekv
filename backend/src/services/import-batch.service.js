@@ -3,11 +3,11 @@ const path = require("path");
 const { config } = require("../config");
 const {
   deleteImportBatchById,
-  selectImageRelPathsForImportBatch
+  selectImagePathsForImportBatch
 } = require("../repositories/import-batch.repository");
 
 async function deleteImportBatchWithFiles(batchId) {
-  const paths = await selectImageRelPathsForImportBatch(batchId);
+  const paths = await selectImagePathsForImportBatch(batchId);
   const affectedRows = await deleteImportBatchById(batchId);
 
   if (affectedRows === 0) {
@@ -17,8 +17,8 @@ async function deleteImportBatchWithFiles(batchId) {
   }
 
   const storageDir = config.productImages.storageDir;
-  for (const rel of paths) {
-    const absPath = path.join(storageDir, path.basename(String(rel)));
+  for (const imagePath of paths) {
+    const absPath = path.join(storageDir, path.basename(String(imagePath)));
     await fs.unlink(absPath).catch(() => {});
   }
 

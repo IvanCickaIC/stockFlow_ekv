@@ -98,6 +98,10 @@ async function setProductPrice(payload) {
 
 const ALLOWED_UPLOAD_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
+function buildImageDbPath(filename) {
+  return `${config.productImages.dbBasePath.replace(/\/+$/, "")}/${filename}`;
+}
+
 async function setProductImageFromBuffer(payload) {
   const { productId, buffer } = payload;
 
@@ -151,10 +155,11 @@ async function setProductImageFromBuffer(payload) {
   const newFilename = `product-${productId}-${suffix}.${detected.ext}`;
   const storageDir = config.productImages.storageDir;
   const newAbsPath = path.join(storageDir, newFilename);
+  const dbPath = buildImageDbPath(newFilename);
 
   await fs.writeFile(newAbsPath, buffer);
 
-  const dbResult = await insertProductImageAndSyncPrimary(productId, newFilename);
+  const dbResult = await insertProductImageAndSyncPrimary(productId, dbPath);
 
   return {
     status: "ok",
@@ -175,8 +180,8 @@ async function deleteProductWithFiles(payload) {
   }
 
   const storageDir = config.productImages.storageDir;
-  for (const rel of result.paths) {
-    const absPath = path.join(storageDir, path.basename(String(rel)));
+  for (const imagePath of result.paths) {
+    const absPath = path.join(storageDir, path.basename(String(imagePath)));
     await fs.unlink(absPath).catch(() => {});
   }
 
