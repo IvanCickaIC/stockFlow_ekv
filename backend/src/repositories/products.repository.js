@@ -1,13 +1,17 @@
 const {
+  DELETE_PRODUCT_BY_ID,
   INSERT_PRODUCT,
   SELECT_MAIN_PRODUCT_FOR_MERGE,
   SELECT_PREVIOUS_MAIN_PRODUCT,
   SELECT_PRODUCT_FOR_IMAGE,
   SELECT_PRODUCTS,
   UPDATE_PARENT_PRODUCT,
-  UPDATE_PRODUCT_IMAGE,
   UPDATE_PRODUCT_PRICE
 } = require("../db/queries/products.queries");
+const {
+  INSERT_PRODUCT_IMAGE,
+  SELECT_PRODUCT_IMAGE_PATHS
+} = require("../db/queries/product-images.queries");
 const {
   INSERT_PRODUCT_SALE,
   MARK_SALE_AS_RETURNED,
@@ -18,6 +22,31 @@ const {
   UPDATE_PRODUCT_QUANTITY
 } = require("../db/queries/product-sales.queries");
 const { dbPool } = require("../db/pool");
+
+const SLIKA_PATHS_SEP = "|||__IMGSEP__|||";
+
+function parseSlikaRelPathsPacked(packedVal, legacyPath) {
+  if (packedVal !== null && packedVal !== undefined) {
+    const str = Buffer.isBuffer(packedVal)
+      ? packedVal.toString("utf8")
+      : typeof packedVal === "string"
+        ? packedVal
+        : String(packedVal);
+    if (str.length) {
+      return str.split(SLIKA_PATHS_SEP).map((p) => p.trim()).filter(Boolean);
+    }
+  }
+
+  const leg = legacyPath ? String(legacyPath).trim() : "";
+  return leg ? [leg] : [];
+}
+
+function mapProductListRow(row) {
+  const paths = parseSlikaRelPathsPacked(row.slika_rel_paths_packed, null);
+  const first = paths.length ? paths[0] : null;
+  const { slika_rel_paths_packed, ...rest } = row;
+  return { ...rest, slika_rel_path: first, slika_rel_paths: paths };
+}
 
 async function createProduct(connection, product) {
   const [result] = await connection.execute(INSERT_PRODUCT, [
@@ -37,7 +66,7 @@ async function createProduct(connection, product) {
 async function listProducts(filters) {
   const [rows] = await dbPool.execute(SELECT_PRODUCTS, [filters.limit]);
 
-  return rows;
+  return rows.map(mapProductListRow);
 }
 
 async function sellProductAndStoreHistory(payload) {
@@ -189,14 +218,36 @@ async function getProductForImageUpdate(productId) {
   return rows.length ? rows[0] : null;
 }
 
-async function updateProductImagePath(productId, relativePath) {
-  const [result] = await dbPool.execute(UPDATE_PRODUCT_IMAGE, [relativePath, productId]);
+async function insertProductImageAndSyncPrimary(productId, relativePath) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    await connection.execute(INSERT_PRODUCT_IMAGE, [productId, relativePath]);
+    const [pathRows] = await connection.execute(SELECT_PRODUCT_IMAGE_PATHS, [productId]);
+    const paths = pathRows.map((r) => String(r.rel_path));
+    await connection.commit();
+
+    const first = paths.length ? paths[0] : null;
+    return { status: "ok", productId, slika_rel_path: first, slika_rel_paths: paths };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function deleteProductById(productId) {
+  const [pathRows] = await dbPool.execute(SELECT_PRODUCT_IMAGE_PATHS, [productId]);
+  const paths = pathRows.map((r) => String(r.rel_path));
+  const [result] = await dbPool.execute(DELETE_PRODUCT_BY_ID, [productId]);
 
   if (result.affectedRows === 0) {
     return { status: "not_found" };
   }
 
-  return { status: "ok", productId, slika_rel_path: relativePath };
+  return { status: "ok", productId, paths };
 }
 
 module.exports = {
@@ -208,5 +259,6 @@ module.exports = {
   mergeMainProductWithPreviousMain,
   updateProductPrice,
   getProductForImageUpdate,
-  updateProductImagePath
+  insertProductImageAndSyncPrimary,
+  deleteProductById
 };

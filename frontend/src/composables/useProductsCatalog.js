@@ -20,8 +20,25 @@ export function useProductsCatalog() {
   const adminMessage = ref('')
   const activeViewMode = ref('stock')
   const isImagePreviewOpen = ref(false)
-  const imagePreviewSrc = ref('')
+  const imagePreviewPaths = ref([])
+  const imagePreviewIndex = ref(0)
   const imagePreviewAlt = ref('Prikaz slike proizvoda')
+
+  function productImageSrc(relPath) {
+    const name = String(relPath || '').trim()
+    if (!name) {
+      return ''
+    }
+
+    return '/uploads/product-images/' + encodeURIComponent(name)
+  }
+
+  const imagePreviewSrc = computed(() => {
+    const paths = imagePreviewPaths.value
+    const idx = imagePreviewIndex.value
+    const name = Array.isArray(paths) && paths.length ? paths[idx] || paths[0] : ''
+    return productImageSrc(name)
+  })
 
   const baseStockColumns = [
     {
@@ -182,24 +199,40 @@ export function useProductsCatalog() {
     expandedRowId.value = sameId(expandedRowId.value, rowId) ? null : normalizeId(rowId)
   }
 
-  function productImageSrc(relPath) {
-    const name = String(relPath || '').trim()
-    if (!name) {
-      return ''
+  function productImagePathsFromRow(product) {
+    if (!product) {
+      return []
     }
 
-    return '/uploads/product-images/' + encodeURIComponent(name)
+    const fromApi = product.slika_rel_paths
+    if (Array.isArray(fromApi) && fromApi.length) {
+      return fromApi.map((p) => String(p || '').trim()).filter(Boolean)
+    }
+
+    const single = String(product.slika_rel_path || '').trim()
+    return single ? [single] : []
   }
 
-  function openImagePreview(relPath, sifra) {
-    const src = productImageSrc(relPath)
-    if (!src) {
+  function openProductImagePreview(product) {
+    const paths = productImagePathsFromRow(product)
+    if (!paths.length) {
       return
     }
 
-    imagePreviewSrc.value = src
-    imagePreviewAlt.value = 'Proizvod ' + String(sifra || '').trim()
+    imagePreviewPaths.value = paths
+    imagePreviewIndex.value = 0
+    imagePreviewAlt.value = 'Proizvod ' + String(product.sifra || '').trim()
     isImagePreviewOpen.value = true
+  }
+
+  function stepImagePreview(delta) {
+    const paths = imagePreviewPaths.value
+    if (!Array.isArray(paths) || paths.length < 2) {
+      return
+    }
+
+    const n = paths.length
+    imagePreviewIndex.value = (imagePreviewIndex.value + delta + n) % n
   }
 
   async function onAdminProductImageSelected(productId, file) {
@@ -224,7 +257,7 @@ export function useProductsCatalog() {
         throw new Error(data?.message || 'HTTP ' + response.status)
       }
 
-      importMessage.value = 'Slika je sacuvana.'
+      importMessage.value = 'Slika je dodata.'
       await loadProducts()
     } catch (error) {
       importMessage.value = 'Neuspesan upload slike: ' + error.message
@@ -379,7 +412,12 @@ export function useProductsCatalog() {
         throw new Error(data?.message || 'HTTP ' + response.status)
       }
 
-      importMessage.value = 'Import uspeo. Batch: ' + data.importBatchId + ', stavki: ' + data.totalItems
+      importMessage.value =
+        'Import uspeo. Batch: ' +
+        data.importBatchId +
+        ', stavki: ' +
+        data.totalItems +
+        (data.warning ? '. ' + data.warning : '')
       webIdInput.value = ''
       await loadProducts()
     } catch (error) {
@@ -494,6 +532,8 @@ export function useProductsCatalog() {
     activeViewMode,
     isImagePreviewOpen,
     imagePreviewSrc,
+    imagePreviewPaths,
+    imagePreviewIndex,
     imagePreviewAlt,
     stockColumns,
     tableTitle,
@@ -508,7 +548,9 @@ export function useProductsCatalog() {
     isAutoMergedMainChild,
     onMainProductRowClick,
     productImageSrc,
-    openImagePreview,
+    productImagePathsFromRow,
+    openProductImagePreview,
+    stepImagePreview,
     onAdminProductImageSelected,
     loadProducts,
     saveProductPrice,

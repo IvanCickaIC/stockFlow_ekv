@@ -24,7 +24,11 @@ const SELECT_PRODUCTS = `
     p.sirina,
     p.visina,
     p.komada,
-    p.slika_rel_path,
+    (
+      SELECT GROUP_CONCAT(sub.rel_path ORDER BY sub.id SEPARATOR '|||__IMGSEP__|||')
+      FROM product_images sub
+      WHERE sub.product_id = p.id
+    ) AS slika_rel_paths_packed,
     CASE
       WHEN p.parent_product_id IS NULL
         AND p.sifra REGEXP '^[0-9]+$'
@@ -78,17 +82,15 @@ const UPDATE_PRODUCT_PRICE = `
 `;
 
 const SELECT_PRODUCT_FOR_IMAGE = `
-  SELECT id, parent_product_id, slika_rel_path
+  SELECT id, parent_product_id
   FROM products
   WHERE id = ?
   LIMIT 1
 `;
 
-const UPDATE_PRODUCT_IMAGE = `
-  UPDATE products
-  SET slika_rel_path = ?
+const DELETE_PRODUCT_BY_ID = `
+  DELETE FROM products
   WHERE id = ?
-    AND parent_product_id IS NULL
 `;
 
 module.exports = {
@@ -99,5 +101,5 @@ module.exports = {
   UPDATE_PARENT_PRODUCT,
   UPDATE_PRODUCT_PRICE,
   SELECT_PRODUCT_FOR_IMAGE,
-  UPDATE_PRODUCT_IMAGE
+  DELETE_PRODUCT_BY_ID
 };

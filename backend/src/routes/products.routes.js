@@ -1,6 +1,7 @@
 const express = require("express");
 const { config } = require("../config");
 const {
+  deleteProductById,
   listProducts,
   listSoldProducts,
   mergeProductToPreviousMain,
@@ -20,6 +21,7 @@ const parseProductImageBody = express.raw({
 
 productsRouter.get("/", listProducts);
 productsRouter.get("/sales", requireAdminAuth, listSoldProducts);
+productsRouter.delete("/:productId", requireAdminAuth, deleteProductById);
 productsRouter.put(
   "/:productId/image",
   requireAdminAuth,

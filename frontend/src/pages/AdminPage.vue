@@ -160,9 +160,12 @@
                       :src="productImageSrc(props.row.slika_rel_path)"
                       :alt="'Proizvod ' + (props.row.sifra || '')"
                       loading="lazy"
-                      @click="openImagePreview(props.row.slika_rel_path, props.row.sifra)"
+                      @click="openProductImagePreview(props.row)"
                     />
-                    <div v-else class="product-image-placeholder text-grey-6 text-caption">
+                    <div v-if="props.row.slika_rel_path && productImagePathsFromRow(props.row).length > 1" class="text-caption text-grey-7 q-mt-xs">
+                      +{{ productImagePathsFromRow(props.row).length - 1 }} slika
+                    </div>
+                    <div v-else-if="!props.row.slika_rel_path" class="product-image-placeholder text-grey-6 text-caption">
                       Nema slike
                     </div>
                     <q-file
@@ -173,7 +176,7 @@
                       class="q-mt-xs"
                       accept="image/jpeg, image/png, image/gif, image/webp"
                       :max-file-size="5242880"
-                      label="Nova slika"
+                      label="Dodaj sliku"
                       :model-value="null"
                       @update:model-value="(file) => onAdminProductImageSelected(props.row.id, file)"
                     />
@@ -251,7 +254,15 @@
           />
         </q-card-section>
         <q-separator dark />
-        <q-card-section class="image-preview-body">
+        <q-card-section class="image-preview-body" @click.stop>
+          <div
+            v-if="imagePreviewPaths.length > 1"
+            class="row items-center justify-center q-gutter-sm q-mb-sm full-width"
+          >
+            <q-btn flat round dense icon="chevron_left" color="white" @click="stepImagePreview(-1)" />
+            <span class="text-caption">{{ imagePreviewIndex + 1 }} / {{ imagePreviewPaths.length }}</span>
+            <q-btn flat round dense icon="chevron_right" color="white" @click="stepImagePreview(1)" />
+          </div>
           <img
             v-if="imagePreviewSrc"
             class="image-preview-full"
@@ -286,6 +297,8 @@ const {
   activeViewMode,
   isImagePreviewOpen,
   imagePreviewSrc,
+  imagePreviewPaths,
+  imagePreviewIndex,
   imagePreviewAlt,
   stockColumns,
   tableTitle,
@@ -298,7 +311,9 @@ const {
   isAutoMergedMainChild,
   onMainProductRowClick,
   productImageSrc,
-  openImagePreview,
+  productImagePathsFromRow,
+  openProductImagePreview,
+  stepImagePreview,
   onAdminProductImageSelected,
   loadProducts,
   saveProductPrice,

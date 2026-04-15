@@ -1,15 +1,17 @@
+const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
 const { config } = require("../config");
 const { detectImageFormat } = require("../utils/detect-image-format");
 const {
+  deleteProductById,
   getProductForImageUpdate,
+  insertProductImageAndSyncPrimary,
   listProductSales,
   listProducts,
   mergeMainProductWithPreviousMain,
   returnSoldItemToStock,
   sellProductAndStoreHistory,
-  updateProductImagePath,
   updateProductPrice
 } = require("../repositories/products.repository");
 
@@ -145,32 +147,40 @@ async function setProductImageFromBuffer(payload) {
     throw error;
   }
 
-  const newFilename = `product-${productId}.${detected.ext}`;
+  const suffix = crypto.randomBytes(8).toString("hex");
+  const newFilename = `product-${productId}-${suffix}.${detected.ext}`;
   const storageDir = config.productImages.storageDir;
   const newAbsPath = path.join(storageDir, newFilename);
-  const previousFilename = row.slika_rel_path ? String(row.slika_rel_path) : "";
 
   await fs.writeFile(newAbsPath, buffer);
 
-  const dbResult = await updateProductImagePath(productId, newFilename);
-  if (dbResult.status === "not_found") {
-    await fs.unlink(newAbsPath).catch(() => {});
+  const dbResult = await insertProductImageAndSyncPrimary(productId, newFilename);
+
+  return {
+    status: "ok",
+    productId,
+    slika_rel_path: dbResult.slika_rel_path,
+    slika_rel_paths: dbResult.slika_rel_paths,
+    publicUrl: `${config.productImages.publicPath}/${newFilename}`
+  };
+}
+
+async function deleteProductWithFiles(payload) {
+  const result = await deleteProductById(payload.productId);
+
+  if (result.status === "not_found") {
     const error = new Error("Product not found");
     error.code = "PRODUCT_NOT_FOUND";
     throw error;
   }
 
-  if (previousFilename && previousFilename !== newFilename) {
-    const prevAbs = path.join(storageDir, path.basename(previousFilename));
-    await fs.unlink(prevAbs).catch(() => {});
+  const storageDir = config.productImages.storageDir;
+  for (const rel of result.paths) {
+    const absPath = path.join(storageDir, path.basename(String(rel)));
+    await fs.unlink(absPath).catch(() => {});
   }
 
-  return {
-    status: "ok",
-    productId,
-    slika_rel_path: newFilename,
-    publicUrl: `${config.productImages.publicPath}/${newFilename}`
-  };
+  return { status: "ok", productId: payload.productId };
 }
 
 module.exports = {
@@ -180,5 +190,6 @@ module.exports = {
   returnSoldProduct,
   mergeWithPreviousMain,
   setProductPrice,
-  setProductImageFromBuffer
+  setProductImageFromBuffer,
+  deleteProductWithFiles
 };

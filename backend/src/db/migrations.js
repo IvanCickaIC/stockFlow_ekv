@@ -3,7 +3,8 @@ const LATEST_DB_VERSION = 1;
 const migrations = [
   {
     version: 1,
-    description: "Create final schema (import_batches, products, product_sales)",
+    description:
+      "Full schema: import_batches, products (no slika column), product_images, product_sales; CASCADE deletes",
     up: async (connection) => {
       await connection.query(`
         CREATE TABLE IF NOT EXISTS import_batches (
@@ -27,7 +28,6 @@ const migrations = [
           sirina DECIMAL(12, 4) NULL,
           visina DECIMAL(12, 4) NULL,
           komada DECIMAL(12, 4) NULL,
-          slika_rel_path VARCHAR(255) NULL,
           CONSTRAINT fk_products_import_batch
             FOREIGN KEY (import_batch_id) REFERENCES import_batches(id)
             ON DELETE CASCADE,
@@ -38,8 +38,19 @@ const migrations = [
           INDEX idx_products_parent_product_id (parent_product_id),
           INDEX idx_products_web_id_order (web_id_order),
           INDEX idx_products_tip (tip),
-          INDEX idx_products_cena (cena),
-          INDEX idx_products_slika_rel_path (slika_rel_path)
+          INDEX idx_products_cena (cena)
+        )
+      `);
+
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS product_images (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          product_id BIGINT UNSIGNED NOT NULL,
+          rel_path VARCHAR(255) NOT NULL,
+          CONSTRAINT fk_product_images_product
+            FOREIGN KEY (product_id) REFERENCES products(id)
+            ON DELETE CASCADE,
+          INDEX idx_product_images_product_id (product_id)
         )
       `);
 
@@ -53,7 +64,7 @@ const migrations = [
           returned_at TIMESTAMP NULL DEFAULT NULL,
           CONSTRAINT fk_product_sales_product
             FOREIGN KEY (product_id) REFERENCES products(id)
-            ON DELETE RESTRICT,
+            ON DELETE CASCADE,
           INDEX idx_product_sales_product_id (product_id),
           INDEX idx_product_sales_sold_at (sold_at),
           INDEX idx_product_sales_returned_at (returned_at)
@@ -102,6 +113,8 @@ async function runMigrations(dbPool) {
       .sort((a, b) => a.version - b.version);
 
     for (const migration of pendingMigrations) {
+      // eslint-disable-next-line no-console
+      console.log(`[migrations] applying version ${migration.version}: ${migration.description}`);
       await migration.up(connection);
       await connection.query("UPDATE schema_version SET version = ? WHERE id = 1", [
         migration.version
@@ -111,6 +124,8 @@ async function runMigrations(dbPool) {
     await connection.commit();
   } catch (error) {
     await connection.rollback();
+    // eslint-disable-next-line no-console
+    console.error("[migrations] failed:", error.message || error);
     throw error;
   } finally {
     connection.release();

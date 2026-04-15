@@ -1,4 +1,5 @@
 const {
+  deleteProductWithFiles,
   getProductSales,
   getProducts,
   mergeWithPreviousMain,
@@ -30,6 +31,8 @@ async function listProducts(req, res) {
     const rows = await getProducts(validation.value);
     res.status(200).json(rows);
   } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error("[products] GET / failed:", error.message || error);
     res.status(500).json({
       message: "Failed to load products",
       details: error.message
@@ -150,6 +153,31 @@ async function mergeProductToPreviousMain(req, res) {
   }
 }
 
+async function deleteProductById(req, res) {
+  const paramsValidation = validateImageParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  try {
+    const result = await deleteProductWithFiles({
+      productId: paramsValidation.value.productId
+    });
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to delete product",
+      details: error.message
+    });
+  }
+}
+
 async function updateProductImageById(req, res) {
   const paramsValidation = validateImageParams(req.params);
   if (!paramsValidation.valid) {
@@ -237,5 +265,6 @@ module.exports = {
   returnSoldProductToStock,
   mergeProductToPreviousMain,
   updateProductPriceById,
-  updateProductImageById
+  updateProductImageById,
+  deleteProductById
 };

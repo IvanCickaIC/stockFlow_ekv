@@ -32,12 +32,17 @@ Opciono:
 
 ## Migracije i baza
 
-Migracije su objedinjene u jednu pocetnu migraciju.
+Migracije su u `backend/src/db/migrations.js` sa rastucim `version`.
 
-- fajl: `backend/src/db/migrations.js`
 - `LATEST_DB_VERSION = 1`
-- na praznoj bazi pokrece se samo migracija `version: 1`
-- ova migracija odmah pravi finalnu semu
+- **Puna sema u jednom koraku** (`version: 1`): `import_batches`, `products` (bez kolone za sliku), `product_images`, `product_sales`
+- Za potpuno cist pocetak: obrisi sve tabele u bazi (ukljucujuci `schema_version`) ili napravi praznu bazu, pa pokreni backend da se migracija izvrsi od nule
+
+### Brisanja (CASCADE)
+
+- `DELETE` na `import_batches` brise sve proizvode tog batch-a (`products.import_batch_id` → `ON DELETE CASCADE`), sto kaskadno brise `product_images` i `product_sales` za te proizvode
+- `DELETE` na `products` brise sve redove u `product_images` i `product_sales` za taj proizvod (`ON DELETE CASCADE`); deca sa `parent_product_id` koji pokazuju na obrisanog roditelja dobijaju `NULL` na tom polju (`ON DELETE SET NULL`)
+- Fajlovi slika na disku se **ne** brisu automatski iz MySQL-a; aplikacija to radi u admin endpointima ispod
 
 ### Tabele
 
@@ -49,8 +54,8 @@ Migracije su objedinjene u jednu pocetnu migraciju.
 
 2. `products`
 - `id`
-- `import_batch_id`
-- `parent_product_id`
+- `import_batch_id` (FK → `import_batches`, `ON DELETE CASCADE`)
+- `parent_product_id` (FK → `products`, `ON DELETE SET NULL`)
 - `web_id_order`
 - `sifra`
 - `tip`
@@ -58,11 +63,16 @@ Migracije su objedinjene u jednu pocetnu migraciju.
 - `sirina`
 - `visina`
 - `komada`
-- `slika_rel_path`
+- (nema kolone za putanju slike; slike su samo u `product_images`)
 
-3. `product_sales`
+3. `product_images`
 - `id`
-- `product_id`
+- `product_id` (FK na `products`, `ON DELETE CASCADE`)
+- `rel_path` (naziv fajla u `backend/storage/product-images/`)
+
+4. `product_sales`
+- `id`
+- `product_id` (FK na `products`, `ON DELETE CASCADE`)
 - `sifra_snapshot`
 - `quantity`
 - `sold_at`
@@ -92,6 +102,13 @@ Base primer: `http://localhost:3001`
 }
 ```
 
+Kada je `totalItems` jednako `0`, odgovor dodaje polje `warning` (npr. prazan niz stavki iz `WEB_ID_BASE_URL`); batch se ipak upisuje u `import_batches`.
+
+Brisanje import batch-a (admin, isti `x-admin-password` header):
+
+- `DELETE /api/web-id/batches/:batchId`
+- pre brisanja reda u `import_batches` prikupljaju se sve `rel_path` iz `product_images` za proizvode tog batch-a; nakon `DELETE` (CASCADE u bazi) obrisu se i odgovarajuci fajlovi iz `backend/storage/product-images/`
+
 #### Zastita od duplog importa
 
 Ako isti Web-ID vec postoji u `import_batches.web_id`, vraca se `409`.
@@ -110,7 +127,7 @@ Tokom importa:
 
 - `GET /api/products?limit=1000`
 - vraca samo stavke koje su na stanju (`komada > 0`)
-- ukljucuje i polja za frontend prikaz (`tip`, `web_id_order`, `cena`, `slika_rel_path`, itd.)
+- ukljucuje i polja za frontend prikaz (`tip`, `web_id_order`, `cena`, `slika_rel_paths`, itd.); `slika_rel_path` u JSON-u je **izracunato** kao prva slika iz galerije (nije kolona u bazi)
 
 ### Admin endpointi
 
@@ -142,18 +159,26 @@ Svi admin endpointi traze header:
 - `POST /api/products/:productId/merge-with-previous-main`
 - vazi samo za glavne proizvode (`parent_product_id IS NULL`) sa numerickom sifrom
 
-6. Upload slike
+6. Upload slike (dodavanje u galeriju)
 - `PUT /api/products/:productId/image`
 - body: raw image bytes
 - dozvoljeni `Content-Type`: `image/jpeg`, `image/png`, `image/webp`, `image/gif`
 - dozvoljen i `application/octet-stream` ako magic bytes odgovaraju slici
-- samo glavni proizvod moze imati sliku
+- samo glavni proizvod moze imati slike
+- svaki uspesan upload dodaje novi fajl (`product-<id>-<random>.<ext>`); stari fajlovi ostaju na disku dok ih ne obrises eksplicitno
+- odgovor ukljucuje `slika_rel_paths` (ceo niz) i `slika_rel_path` (prva slika, izracunato za API)
+
+7. Brisanje proizvoda (admin)
+- `DELETE /api/products/:productId`
+- pre `DELETE` iz baze citaju se putanje iz `product_images`; nakon brisanja proizvoda (CASCADE brise redove u `product_images` i `product_sales`) obrisu se fajlovi slika sa diska
 
 ## Slike proizvoda
 
 - slike se cuvaju u: `backend/storage/product-images/`
 - javni URL: `/uploads/product-images/<filename>`
-- u bazi se cuva samo naziv fajla (`products.slika_rel_path`)
+- galerija iskljucivo u tabeli `product_images`
+- `GET /api/products` vraca `slika_rel_paths` (niz, redosled po `product_images.id`) i `slika_rel_path` kao prvu stavku niza (nema odvojene kolone u `products`)
+- agregacija u SQL-u: `GROUP_CONCAT` sa separatorom string literalom `'|||__IMGSEP__|||'` (kompatibilno sa MariaDB)
 - backend expose-uje upload folder kroz static rutu u `backend/src/server.js`
 
 ## LAN napomena (dev)

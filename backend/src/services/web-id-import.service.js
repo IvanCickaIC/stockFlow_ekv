@@ -92,10 +92,19 @@ async function importFromWebId(requestedWebId) {
 
     await connection.commit();
 
+    const totalItems = products.length;
+    const mainItems = countMainItems(products);
+
     return {
       importBatchId,
-      totalItems: products.length,
-      mainItems: countMainItems(products)
+      totalItems,
+      mainItems,
+      ...(totalItems === 0
+        ? {
+            warning:
+              "Izvor nije vratio nijednu stavku (prazan niz). Proveri Web-ID i odgovor iz WEB_ID_BASE_URL; slike i dalje dodajes rucno u adminu."
+          }
+        : {})
     };
   } catch (error) {
     await connection.rollback();
