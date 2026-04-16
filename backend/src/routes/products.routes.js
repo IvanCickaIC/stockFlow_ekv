@@ -2,6 +2,7 @@ const express = require("express");
 const { config } = require("../config");
 const {
   deleteProductById,
+  deleteProductImagesByProductId,
   listProducts,
   listSoldProducts,
   mergeProductToPreviousMain,
@@ -28,6 +29,7 @@ productsRouter.put(
   parseProductImageBody,
   updateProductImageById
 );
+productsRouter.delete("/:productId/images", requireAdminAuth, deleteProductImagesByProductId);
 productsRouter.put("/:productId/price", requireAdminAuth, updateProductPriceById);
 productsRouter.post("/:productId/sell", requireAdminAuth, sellProductById);
 productsRouter.post("/:productId/merge-with-previous-main", requireAdminAuth, mergeProductToPreviousMain);

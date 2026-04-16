@@ -1,4 +1,5 @@
 const {
+  deleteProductImagesWithFiles,
   deleteProductWithFiles,
   getProductSales,
   getProducts,
@@ -226,6 +227,36 @@ async function updateProductImageById(req, res) {
   }
 }
 
+async function deleteProductImagesByProductId(req, res) {
+  const paramsValidation = validateImageParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  try {
+    const result = await deleteProductImagesWithFiles({
+      productId: paramsValidation.value.productId
+    });
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (error.code === "PRODUCT_NOT_MAIN") {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to delete product images",
+      details: error.message
+    });
+  }
+}
+
 async function updateProductPriceById(req, res) {
   const paramsValidation = validatePriceParams(req.params);
   if (!paramsValidation.valid) {
@@ -266,5 +297,6 @@ module.exports = {
   mergeProductToPreviousMain,
   updateProductPriceById,
   updateProductImageById,
+  deleteProductImagesByProductId,
   deleteProductById
 };

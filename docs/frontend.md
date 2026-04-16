@@ -29,10 +29,11 @@ Header prikazuje:
 Osnovno ponasanje:
 - podaci se ucitavaju sa `GET /api/products?limit=1000`
 - prikazuju se glavni proizvodi (`parent_product_id === null`) koji imaju stanje (`komada > 0`)
-- za glavne proizvode koji dele isti `web_id_order`, kolone `Sifra` i `Tip` prikazuju spojene vrednosti (`v1 + v2 + ...`)
-- za isti `web_id_order` prikazuje se samo jedan red (nema duplikata `#`)
+- za glavne proizvode koji dele isti `web_id_order` i isti `import_batch_id`, kolone `Sifra` i `Tip` prikazuju spojene vrednosti (`v1 + v2 + ...`)
+- prikazuje se jedan red po kombinaciji `import_batch_id + web_id_order` (nema spajanja izmedju razlicitih batch-eva)
 - postoji lokalni filter po tekstu (`q-table` filter)
 - stil tabele je prilagodjen radi bolje citljivosti
+- admin tabele imaju ukljuceno prelamanje sadrzaja u celijama (`wrap-cells`) tako da se redovi sire u visinu umesto da tabela bezi u sirinu
 
 ### Expand child redova
 
@@ -48,6 +49,7 @@ Dostupno samo na `/admin` i kada je admin ulogovan:
 - `Prodaj 1`
 - unos i cuvanje cene (`Sacuvaj`)
 - upload nove slike (`q-file`)
+- brisanje svih slika za taj glavni proizvod (`Obrisi slike`) iz baze i foldera
 
 Spajanje glavne numericke sifre je automatsko tokom importa:
 - nema rucnog dugmeta za spajanje

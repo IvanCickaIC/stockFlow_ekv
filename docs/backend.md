@@ -173,7 +173,12 @@ Svi admin endpointi traze header:
 - svaki uspesan upload dodaje novi fajl (`product-<id>-<random>.<ext>`); stari fajlovi ostaju na disku dok ih ne obrises eksplicitno
 - odgovor ukljucuje `slika_rel_paths` (ceo niz) i `slika_rel_path` (prva slika, izracunato za API)
 
-7. Brisanje proizvoda (admin)
+7. Brisanje slika proizvoda (admin)
+- `DELETE /api/products/:productId/images`
+- brise sve slike tog proizvoda iz `product_images` i pokusava da obrise odgovarajuce fajlove iz `IMAGE_DB_BASE_PATH`
+- endpoint vazi samo za glavni proizvod (`parent_product_id IS NULL`)
+
+8. Brisanje proizvoda (admin)
 - `DELETE /api/products/:productId`
 - pre `DELETE` iz baze citaju se putanje iz `product_images`; nakon brisanja proizvoda (CASCADE brise redove u `product_images` i `product_sales`) obrisu se fajlovi slika sa diska
 

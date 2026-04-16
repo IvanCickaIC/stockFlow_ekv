@@ -10,6 +10,7 @@ const {
   UPDATE_PRODUCT_PRICE
 } = require("../db/queries/products.queries");
 const {
+  DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID,
   INSERT_PRODUCT_IMAGE,
   SELECT_PRODUCT_IMAGE_PATHS
 } = require("../db/queries/product-images.queries");
@@ -296,6 +297,24 @@ async function deleteProductById(productId) {
   return { status: "ok", productId, paths };
 }
 
+async function deleteProductImagesByProductId(productId) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [pathRows] = await connection.execute(SELECT_PRODUCT_IMAGE_PATHS, [productId]);
+    const paths = pathRows.map((r) => String(r.path));
+    await connection.execute(DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID, [productId]);
+    await connection.commit();
+    return { status: "ok", productId, paths };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 module.exports = {
   createProduct,
   listProducts,
@@ -306,5 +325,6 @@ module.exports = {
   updateProductPrice,
   getProductForImageUpdate,
   insertProductImageAndSyncPrimary,
-  deleteProductById
+  deleteProductById,
+  deleteProductImagesByProductId
 };

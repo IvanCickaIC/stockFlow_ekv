@@ -184,7 +184,12 @@ export function useProductsCatalog() {
       return null
     }
 
-    return String(order)
+    const importBatchId = Number(product?.import_batch_id)
+    if (!Number.isFinite(importBatchId) || importBatchId <= 0) {
+      return null
+    }
+
+    return String(importBatchId) + ':' + String(order)
   }
 
   function attachGroupedDisplayValues(items) {
@@ -347,6 +352,30 @@ export function useProductsCatalog() {
       await loadProducts()
     } catch (error) {
       importMessage.value = 'Neuspesan upload slike: ' + error.message
+    }
+  }
+
+  async function deleteAdminProductImages(productId) {
+    if (!isAdminAuthenticated.value) {
+      return
+    }
+
+    importMessage.value = ''
+
+    try {
+      const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/images', {
+        method: 'DELETE',
+        headers: getAdminHeaders(),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(data?.message || 'HTTP ' + response.status)
+      }
+
+      importMessage.value = 'Slike su obrisane.'
+      await loadProducts()
+    } catch (error) {
+      importMessage.value = 'Neuspesno brisanje slika: ' + error.message
     }
   }
 
@@ -638,6 +667,7 @@ export function useProductsCatalog() {
     openProductImagePreview,
     stepImagePreview,
     onAdminProductImageSelected,
+    deleteAdminProductImages,
     loadProducts,
     saveProductPrice,
     getAdminHeaders,

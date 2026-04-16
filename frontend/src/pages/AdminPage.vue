@@ -105,6 +105,7 @@
           class="products-table"
           :rows="mainProductsInStock"
           :columns="stockColumns"
+          wrap-cells
           row-key="id"
           flat
           bordered
@@ -134,7 +135,7 @@
                   </div>
                 </template>
                 <template v-else-if="col.name === 'cena' && isAdminAuthenticated">
-                  <div class="row q-gutter-xs items-center no-wrap" @click.stop>
+                  <div class="row q-gutter-xs items-center" @click.stop>
                     <q-input
                       v-model="priceDraftByProductId[props.row.id]"
                       dense
@@ -180,6 +181,16 @@
                       :model-value="null"
                       @update:model-value="(file) => onAdminProductImageSelected(props.row.id, file)"
                     />
+                    <q-btn
+                      v-if="isAdminAuthenticated && props.row.parent_product_id === null"
+                      size="sm"
+                      color="negative"
+                      flat
+                      class="q-mt-xs"
+                      label="Obrisi slike"
+                      :disable="isLoading || !props.row.slika_rel_path"
+                      @click.stop="deleteAdminProductImages(props.row.id)"
+                    />
                   </div>
                 </template>
                 <template v-else>
@@ -211,6 +222,7 @@
           class="products-table"
           :rows="salesHistory"
           :columns="salesColumns"
+          wrap-cells
           row-key="id"
           flat
           bordered
@@ -315,6 +327,7 @@ const {
   openProductImagePreview,
   stepImagePreview,
   onAdminProductImageSelected,
+  deleteAdminProductImages,
   loadProducts,
   saveProductPrice,
   signInAdmin,
@@ -376,6 +389,12 @@ async function handleAdminSignIn() {
 
 .products-table :deep(.q-table tbody tr:hover) {
   background: #c6dbf1;
+}
+
+.products-table :deep(td),
+.products-table :deep(th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .products-table :deep(.expanded-row-cell) {
