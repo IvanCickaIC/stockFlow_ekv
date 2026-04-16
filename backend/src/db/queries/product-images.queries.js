@@ -15,8 +15,18 @@ const DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID = `
   WHERE product_id = ?
 `;
 
+function buildSelectProductImagePathsByProductIds(placeholders) {
+  return `
+    SELECT path
+    FROM product_images
+    WHERE product_id IN (${placeholders})
+    ORDER BY id ASC
+  `;
+}
+
 module.exports = {
   INSERT_PRODUCT_IMAGE,
   SELECT_PRODUCT_IMAGE_PATHS,
-  DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID
+  DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID,
+  buildSelectProductImagePathsByProductIds
 };

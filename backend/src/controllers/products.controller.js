@@ -1,4 +1,5 @@
 const {
+  deleteSoldSaleProductsWithFiles,
   deleteProductImagesWithFiles,
   deleteProductWithFiles,
   getProductSales,
@@ -120,6 +121,33 @@ async function returnSoldProductToStock(req, res) {
       details: error.message
     });
   }
+}
+
+async function deleteSoldProductBySaleId(req, res) {
+  const paramsValidation = validateReturnSaleParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  try {
+    const result = await deleteSoldSaleProductsWithFiles(paramsValidation.value);
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "SALE_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to delete sold product",
+      details: error.message
+    });
+  }
+}
+
+async function getAdminRole(req, res) {
+  res.status(200).json({ role: req.adminRole || null });
 }
 
 async function mergeProductToPreviousMain(req, res) {
@@ -294,6 +322,8 @@ module.exports = {
   sellProductById,
   listSoldProducts,
   returnSoldProductToStock,
+  getAdminRole,
+  deleteSoldProductBySaleId,
   mergeProductToPreviousMain,
   updateProductPriceById,
   updateProductImageById,

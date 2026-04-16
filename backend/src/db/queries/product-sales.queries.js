@@ -18,6 +18,7 @@ const SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE = `
     komada
   FROM products
   WHERE web_id_order = ?
+    AND import_batch_id = ?
     AND web_id_order IS NOT NULL
   ORDER BY id ASC
   FOR UPDATE
@@ -98,6 +99,23 @@ const MARK_SALE_GROUP_AS_RETURNED = `
     AND returned_at IS NULL
 `;
 
+const SELECT_SALE_GROUP_FOR_DELETION = `
+  SELECT
+    ps.id,
+    ps.product_id,
+    p.import_batch_id,
+    ps.sale_group_key
+  FROM product_sales ps
+  INNER JOIN products p ON p.id = ps.product_id
+  WHERE (
+      (? IS NULL AND ps.id = ?)
+      OR (? IS NOT NULL AND ps.sale_group_key = ?)
+    )
+    AND ps.returned_at IS NULL
+  ORDER BY ps.id ASC
+  FOR UPDATE
+`;
+
 module.exports = {
   SELECT_PRODUCT_FOR_SALE,
   SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE,
@@ -107,5 +125,6 @@ module.exports = {
   SELECT_PRODUCT_SALES,
   SELECT_SALE_HEADER_FOR_RETURN,
   SELECT_SALE_GROUP_FOR_RETURN,
-  MARK_SALE_GROUP_AS_RETURNED
+  MARK_SALE_GROUP_AS_RETURNED,
+  SELECT_SALE_GROUP_FOR_DELETION
 };

@@ -18,6 +18,8 @@ export function useProductsCatalog() {
   const isAdminAuthenticated = ref(false)
   const isAdminSigningIn = ref(false)
   const adminMessage = ref('')
+  const adminRole = ref(null)
+  const isSuperAdmin = computed(() => adminRole.value === 'superadmin')
   const activeViewMode = ref('stock')
   const isImagePreviewOpen = ref(false)
   const imagePreviewPaths = ref([])
@@ -473,12 +475,21 @@ export function useProductsCatalog() {
 
       adminPassword.value = normalizedPassword
       isAdminAuthenticated.value = true
+      adminRole.value = null
+      const roleResponse = await fetch('/api/products/admin-role', {
+        headers: { 'x-admin-password': normalizedPassword },
+      }).catch(() => null)
+      if (roleResponse && roleResponse.ok) {
+        const roleData = await roleResponse.json().catch(() => ({}))
+        adminRole.value = typeof roleData?.role === 'string' ? roleData.role : null
+      }
       adminPasswordInput.value = ''
       adminMessage.value = 'Admin prijava uspesna.'
       activeViewMode.value = 'stock'
     } catch (error) {
       isAdminAuthenticated.value = false
       adminPassword.value = ''
+      adminRole.value = null
       adminMessage.value = error.message
     } finally {
       isAdminSigningIn.value = false
@@ -489,6 +500,7 @@ export function useProductsCatalog() {
     isAdminAuthenticated.value = false
     adminPassword.value = ''
     adminPasswordInput.value = ''
+    adminRole.value = null
     activeViewMode.value = 'stock'
     expandedRowId.value = null
     adminMessage.value = 'Admin je izlogovan.'
@@ -626,6 +638,37 @@ export function useProductsCatalog() {
     }
   }
 
+  async function deleteSoldItemPermanently(saleId) {
+    if (!isAdminAuthenticated.value) {
+      salesErrorMessage.value = 'Samo admin moze da brise prodate proizvode.'
+      return
+    }
+
+    if (!isSuperAdmin.value) {
+      salesErrorMessage.value = 'Samo superadmin moze da brise prodate proizvode.'
+      return
+    }
+
+    salesErrorMessage.value = ''
+
+    try {
+      const response = await fetch('/api/products/sales/' + encodeURIComponent(saleId), {
+        method: 'DELETE',
+        headers: getAdminHeaders(),
+      })
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        throw new Error(data?.message || 'HTTP ' + response.status)
+      }
+
+      adminMessage.value = 'Prodati proizvod je obrisan.'
+      await Promise.all([loadSalesHistory(), loadProducts()])
+    } catch (error) {
+      salesErrorMessage.value = 'Neuspesno brisanje prodatog proizvoda: ' + error.message
+    }
+  }
+
   return {
     isLoading,
     errorMessage,
@@ -644,6 +687,8 @@ export function useProductsCatalog() {
     isAdminAuthenticated,
     isAdminSigningIn,
     adminMessage,
+    adminRole,
+    isSuperAdmin,
     activeViewMode,
     isImagePreviewOpen,
     imagePreviewSrc,
@@ -678,5 +723,6 @@ export function useProductsCatalog() {
     sellOneItem,
     loadSalesHistory,
     returnSoldItem,
+    deleteSoldItemPermanently,
   }
 }

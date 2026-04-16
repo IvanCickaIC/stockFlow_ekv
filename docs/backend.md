@@ -26,6 +26,7 @@ Obavezno:
 
 Opciono:
 - `ADMIN_PASSWORD` (podrazumevano: `admin123`)
+- `SUPERADMIN_PASSWORD` (podrazumevano: `admin321`)
 - `WEB_ID_BASE_URL` (podrazumevano: `http://localhost:8080`)
 - `WEB_ID_TIMEOUT_MS` (podrazumevano: `10000`)
 - `PRODUCT_IMAGE_MAX_BYTES` (podrazumevano: `5242880` = 5 MB)
@@ -135,6 +136,8 @@ Tokom importa:
 
 Svi admin endpointi traze header:
 - `x-admin-password: <admin-password>`
+- Ako je lozinka `ADMIN_PASSWORD`, korisnik je `admin`
+- Ako je lozinka `SUPERADMIN_PASSWORD`, korisnik je `superadmin` (ima sve admin privilegije + dodatne superadmin akcije)
 
 1. Prodaja stavke
 - `POST /api/products/:productId/sell`
@@ -145,12 +148,16 @@ Svi admin endpointi traze header:
   "quantity": 1
 }
 ```
-- ako proizvod ima `web_id_order`, prodaja ide grupno za sve stavke sa istim `web_id_order` (jedna akcija prodaje vise sifara zajedno)
+- ako proizvod ima `web_id_order`, prodaja ide grupno samo za stavke koje imaju isti `web_id_order` i isti `import_batch_id` (jedna akcija prodaje vise sifara zajedno samo unutar istog batch-a)
 
 2. Istorija prodaje
 - `GET /api/products/sales?limit=1000`
 - vraca samo nevracene prodaje (`returned_at IS NULL`)
 - grupne prodaje su spojene u jedan red sa `sifra_snapshot` formatom `sifra1 + sifra2 + ...`
+
+Admin role info (admin)
+- `GET /api/products/admin-role`
+- vraca `{ "role": "admin" | "superadmin" | null }`
 
 3. Vracanje na stanje
 - `POST /api/products/sales/:saleId/return`
@@ -181,6 +188,14 @@ Svi admin endpointi traze header:
 8. Brisanje proizvoda (admin)
 - `DELETE /api/products/:productId`
 - pre `DELETE` iz baze citaju se putanje iz `product_images`; nakon brisanja proizvoda (CASCADE brise redove u `product_images` i `product_sales`) obrisu se fajlovi slika sa diska
+
+9. Brisanje prodatog proizvoda (superadmin)
+- `DELETE /api/products/sales/:saleId`
+- zahteva `x-admin-password` sa `SUPERADMIN_PASSWORD` (obicni admin dobija `403`)
+- nalazi prodaju po `saleId`; ako je deo grupne prodaje (`sale_group_key`), brise celu grupu
+- brise proizvode iz te prodaje (`products`), pa kaskadno i `product_sales` / `product_images` iz baze
+- pre brisanja kupi putanje slika i posle transakcije pokusa da obrise fajlove iz `IMAGE_DB_BASE_PATH`
+- ako nakon brisanja proizvoda batch ostane bez ijednog proizvoda, automatski brise i taj `import_batches` red
 
 ## Slike proizvoda
 

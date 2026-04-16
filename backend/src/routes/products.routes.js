@@ -1,8 +1,10 @@
 const express = require("express");
 const { config } = require("../config");
 const {
+  deleteSoldProductBySaleId,
   deleteProductById,
   deleteProductImagesByProductId,
+  getAdminRole,
   listProducts,
   listSoldProducts,
   mergeProductToPreviousMain,
@@ -11,7 +13,7 @@ const {
   updateProductImageById,
   updateProductPriceById
 } = require("../controllers/products.controller");
-const { requireAdminAuth } = require("../middleware/admin-auth.middleware");
+const { requireAdminAuth, requireSuperAdminAuth } = require("../middleware/admin-auth.middleware");
 
 const productsRouter = express.Router();
 
@@ -22,6 +24,7 @@ const parseProductImageBody = express.raw({
 
 productsRouter.get("/", listProducts);
 productsRouter.get("/sales", requireAdminAuth, listSoldProducts);
+productsRouter.get("/admin-role", requireAdminAuth, getAdminRole);
 productsRouter.delete("/:productId", requireAdminAuth, deleteProductById);
 productsRouter.put(
   "/:productId/image",
@@ -34,5 +37,6 @@ productsRouter.put("/:productId/price", requireAdminAuth, updateProductPriceById
 productsRouter.post("/:productId/sell", requireAdminAuth, sellProductById);
 productsRouter.post("/:productId/merge-with-previous-main", requireAdminAuth, mergeProductToPreviousMain);
 productsRouter.post("/sales/:saleId/return", requireAdminAuth, returnSoldProductToStock);
+productsRouter.delete("/sales/:saleId", requireSuperAdminAuth, deleteSoldProductBySaleId);
 
 module.exports = { productsRouter };

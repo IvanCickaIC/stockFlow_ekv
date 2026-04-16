@@ -84,7 +84,8 @@ const config = {
     timeoutMs: readNumber("WEB_ID_TIMEOUT_MS", 10000)
   },
   admin: {
-    password: readString("ADMIN_PASSWORD", "admin123")
+    password: readString("ADMIN_PASSWORD", "admin123"),
+    superPassword: readString("SUPERADMIN_PASSWORD", "admin321")
   }
 };
 

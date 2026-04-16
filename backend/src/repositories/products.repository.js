@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const {
+  DELETE_EMPTY_IMPORT_BATCH_BY_ID,
   DELETE_PRODUCT_BY_ID,
   INSERT_PRODUCT,
   SELECT_MAIN_PRODUCT_FOR_MERGE,
@@ -10,6 +11,7 @@ const {
   UPDATE_PRODUCT_PRICE
 } = require("../db/queries/products.queries");
 const {
+  buildSelectProductImagePathsByProductIds,
   DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID,
   INSERT_PRODUCT_IMAGE,
   SELECT_PRODUCT_IMAGE_PATHS
@@ -19,6 +21,7 @@ const {
   MARK_SALE_GROUP_AS_RETURNED,
   RESTORE_PRODUCT_QUANTITY,
   SELECT_PRODUCT_FOR_SALE,
+  SELECT_SALE_GROUP_FOR_DELETION,
   SELECT_SALE_GROUP_FOR_RETURN,
   SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE,
   SELECT_SALE_HEADER_FOR_RETURN,
@@ -89,7 +92,10 @@ async function sellProductAndStoreHistory(payload) {
     const productOrder = Number(product.web_id_order);
     const hasGroupOrder = Number.isFinite(productOrder) && productOrder > 0;
     const [groupRows] = hasGroupOrder
-      ? await connection.execute(SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE, [productOrder])
+      ? await connection.execute(SELECT_SALE_GROUP_PRODUCTS_FOR_UPDATE, [
+        productOrder,
+        product.import_batch_id
+      ])
       : [[product]];
     const saleRows = groupRows.length ? groupRows : [product];
 
@@ -315,6 +321,69 @@ async function deleteProductImagesByProductId(productId) {
   }
 }
 
+async function deleteSoldSaleProductsAndCleanup(saleId) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [saleHeaderRows] = await connection.execute(SELECT_SALE_HEADER_FOR_RETURN, [saleId]);
+
+    if (saleHeaderRows.length === 0) {
+      await connection.rollback();
+      return { status: "sale_not_found" };
+    }
+
+    const saleHeader = saleHeaderRows[0];
+    const saleGroupKey = saleHeader.sale_group_key ? String(saleHeader.sale_group_key) : null;
+    const [saleRows] = await connection.execute(SELECT_SALE_GROUP_FOR_DELETION, [
+      saleGroupKey,
+      saleId,
+      saleGroupKey,
+      saleGroupKey
+    ]);
+
+    if (saleRows.length === 0) {
+      await connection.rollback();
+      return { status: "sale_not_found" };
+    }
+
+    const productIds = [...new Set(saleRows.map((row) => Number(row.product_id)).filter(Number.isInteger))];
+    const batchIds = [...new Set(saleRows.map((row) => Number(row.import_batch_id)).filter(Number.isInteger))];
+    let paths = [];
+
+    if (productIds.length > 0) {
+      const placeholders = productIds.map(() => "?").join(", ");
+      const selectImagePathsSql = buildSelectProductImagePathsByProductIds(placeholders);
+      const [pathRows] = await connection.execute(selectImagePathsSql, productIds);
+      paths = pathRows.map((row) => String(row.path));
+    }
+
+    for (const productId of productIds) {
+      await connection.execute(DELETE_PRODUCT_BY_ID, [productId]);
+    }
+
+    let deletedBatches = 0;
+    for (const batchId of batchIds) {
+      const [deleteBatchResult] = await connection.execute(DELETE_EMPTY_IMPORT_BATCH_BY_ID, [batchId]);
+      deletedBatches += Number(deleteBatchResult.affectedRows || 0);
+    }
+
+    await connection.commit();
+    return {
+      status: "ok",
+      saleId,
+      deletedProducts: productIds.length,
+      deletedBatches,
+      paths
+    };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 module.exports = {
   createProduct,
   listProducts,
@@ -326,5 +395,6 @@ module.exports = {
   getProductForImageUpdate,
   insertProductImageAndSyncPrimary,
   deleteProductById,
-  deleteProductImagesByProductId
+  deleteProductImagesByProductId,
+  deleteSoldSaleProductsAndCleanup
 };

@@ -93,6 +93,16 @@ const DELETE_PRODUCT_BY_ID = `
   WHERE id = ?
 `;
 
+const DELETE_EMPTY_IMPORT_BATCH_BY_ID = `
+  DELETE FROM import_batches
+  WHERE id = ?
+    AND NOT EXISTS (
+      SELECT 1
+      FROM products p
+      WHERE p.import_batch_id = import_batches.id
+    )
+`;
+
 module.exports = {
   INSERT_PRODUCT,
   SELECT_PRODUCTS,
@@ -101,5 +111,6 @@ module.exports = {
   UPDATE_PARENT_PRODUCT,
   UPDATE_PRODUCT_PRICE,
   SELECT_PRODUCT_FOR_IMAGE,
-  DELETE_PRODUCT_BY_ID
+  DELETE_PRODUCT_BY_ID,
+  DELETE_EMPTY_IMPORT_BATCH_BY_ID
 };

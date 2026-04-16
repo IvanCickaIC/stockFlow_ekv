@@ -234,13 +234,24 @@
             <q-tr :props="props">
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
                 <template v-if="col.name === 'actions'">
-                  <q-btn
-                    size="sm"
-                    color="secondary"
-                    label="Vrati na stanje"
-                    :disable="!isAdminAuthenticated || isSalesLoading"
-                    @click.stop="returnSoldItem(props.row.id)"
-                  />
+                  <div class="row q-gutter-xs">
+                    <q-btn
+                      size="sm"
+                      color="secondary"
+                      label="Vrati na stanje"
+                      :disable="!isAdminAuthenticated || isSalesLoading"
+                      @click.stop="returnSoldItem(props.row.id)"
+                    />
+                    <q-btn
+                      v-if="isSuperAdmin"
+                      size="sm"
+                      color="negative"
+                      flat
+                      label="Obrisi"
+                      :disable="!isAdminAuthenticated || isSalesLoading"
+                      @click.stop="deleteSoldItemPermanently(props.row.id)"
+                    />
+                  </div>
                 </template>
                 <template v-else>
                   {{ col.value }}
@@ -306,6 +317,7 @@ const {
   isAdminAuthenticated,
   isAdminSigningIn,
   adminMessage,
+  isSuperAdmin,
   activeViewMode,
   isImagePreviewOpen,
   imagePreviewSrc,
@@ -336,6 +348,7 @@ const {
   importByWebId,
   sellOneItem,
   returnSoldItem,
+  deleteSoldItemPermanently,
 } = useProductsCatalog()
 
 async function handleAdminSignIn() {

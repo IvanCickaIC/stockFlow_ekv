@@ -4,6 +4,7 @@ const path = require("path");
 const { config } = require("../config");
 const { detectImageFormat } = require("../utils/detect-image-format");
 const {
+  deleteSoldSaleProductsAndCleanup,
   deleteProductImagesByProductId,
   deleteProductById,
   getProductForImageUpdate,
@@ -217,6 +218,29 @@ async function deleteProductImagesWithFiles(payload) {
   };
 }
 
+async function deleteSoldSaleProductsWithFiles(payload) {
+  const result = await deleteSoldSaleProductsAndCleanup(payload.saleId);
+
+  if (result.status === "sale_not_found") {
+    const error = new Error("Sold item not found");
+    error.code = "SALE_NOT_FOUND";
+    throw error;
+  }
+
+  const storageDir = config.productImages.storageDir;
+  for (const imagePath of result.paths) {
+    const absPath = path.join(storageDir, path.basename(String(imagePath)));
+    await fs.unlink(absPath).catch(() => {});
+  }
+
+  return {
+    status: "ok",
+    saleId: payload.saleId,
+    deletedProducts: result.deletedProducts,
+    deletedBatches: result.deletedBatches
+  };
+}
+
 module.exports = {
   getProducts,
   sellProduct,
@@ -226,5 +250,6 @@ module.exports = {
   setProductPrice,
   setProductImageFromBuffer,
   deleteProductWithFiles,
-  deleteProductImagesWithFiles
+  deleteProductImagesWithFiles,
+  deleteSoldSaleProductsWithFiles
 };
