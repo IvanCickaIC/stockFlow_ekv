@@ -1,6 +1,7 @@
 const {
   deleteSoldSaleProductsWithFiles,
   deleteProductImagesWithFiles,
+  deleteSingleProductImageWithFile,
   deleteProductWithFiles,
   getProductSales,
   getProducts,
@@ -12,6 +13,7 @@ const {
 } = require("../services/products.service");
 const {
   validateImageParams,
+  validateDeleteSingleImageQuery,
   validateMergeParams,
   validatePriceBody,
   validatePriceParams,
@@ -285,6 +287,43 @@ async function deleteProductImagesByProductId(req, res) {
   }
 }
 
+async function deleteSingleProductImageByProductId(req, res) {
+  const paramsValidation = validateImageParams(req.params);
+  if (!paramsValidation.valid) {
+    res.status(400).json({ message: paramsValidation.message });
+    return;
+  }
+
+  const queryValidation = validateDeleteSingleImageQuery(req.query);
+  if (!queryValidation.valid) {
+    res.status(400).json({ message: queryValidation.message });
+    return;
+  }
+
+  try {
+    const result = await deleteSingleProductImageWithFile({
+      productId: paramsValidation.value.productId,
+      imagePath: queryValidation.value.imagePath
+    });
+    res.status(200).json(result);
+  } catch (error) {
+    if (error.code === "PRODUCT_NOT_FOUND") {
+      res.status(404).json({ message: error.message });
+      return;
+    }
+
+    if (error.code === "PRODUCT_NOT_MAIN" || error.code === "IMAGE_NOT_FOUND") {
+      res.status(400).json({ message: error.message });
+      return;
+    }
+
+    res.status(500).json({
+      message: "Failed to delete single product image",
+      details: error.message
+    });
+  }
+}
+
 async function updateProductPriceById(req, res) {
   const paramsValidation = validatePriceParams(req.params);
   if (!paramsValidation.valid) {
@@ -328,5 +367,6 @@ module.exports = {
   updateProductPriceById,
   updateProductImageById,
   deleteProductImagesByProductId,
+  deleteSingleProductImageByProductId,
   deleteProductById
 };

@@ -127,6 +127,18 @@ function validateImageParams(params) {
   };
 }
 
+function validateDeleteSingleImageQuery(query) {
+  const imagePath = String(query?.imagePath || "").trim();
+  if (!imagePath) {
+    return { valid: false, message: "imagePath query param is required" };
+  }
+
+  return {
+    valid: true,
+    value: { imagePath }
+  };
+}
+
 module.exports = {
   validateProductsQuery,
   validateSellParams,
@@ -136,5 +148,6 @@ module.exports = {
   validateMergeParams,
   validatePriceParams,
   validatePriceBody,
-  validateImageParams
+  validateImageParams,
+  validateDeleteSingleImageQuery
 };

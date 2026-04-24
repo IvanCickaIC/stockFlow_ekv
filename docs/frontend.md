@@ -49,6 +49,7 @@ Dostupno samo na `/admin` i kada je admin ulogovan:
 - `Prodaj 1`
 - unos i cuvanje cene (`Sacuvaj`)
 - upload nove slike (`q-file`)
+- brisanje pojedinacne slike (`Obrisi` pored svake slike u listi)
 - brisanje svih slika za taj glavni proizvod (`Obrisi slike`) iz baze i foldera
 
 Spajanje glavne numericke sifre je automatsko tokom importa:

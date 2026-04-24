@@ -1,5 +1,5 @@
 <template>
-  <q-page class="q-pa-md">
+  <q-page class="q-pa-md catalog-page">
     <q-card flat bordered class="q-mb-md">
       <q-card-section>
         <div class="text-h6">Admin pristup</div>
@@ -124,7 +124,7 @@
             >
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
                 <template v-if="col.name === 'actions' && isAdminAuthenticated">
-                  <div class="row q-gutter-xs">
+                  <div class="row q-gutter-xs table-actions">
                     <q-btn
                       size="sm"
                       color="primary"
@@ -135,7 +135,7 @@
                   </div>
                 </template>
                 <template v-else-if="col.name === 'cena' && isAdminAuthenticated">
-                  <div class="row q-gutter-xs items-center" @click.stop>
+                  <div class="row q-gutter-xs items-center table-editor-actions" @click.stop>
                     <q-input
                       v-model="priceDraftByProductId[props.row.id]"
                       dense
@@ -165,6 +165,27 @@
                     />
                     <div v-if="props.row.slika_rel_path && productImagePathsFromRow(props.row).length > 1" class="text-caption text-grey-7 q-mt-xs">
                       +{{ productImagePathsFromRow(props.row).length - 1 }} slika
+                    </div>
+                    <div
+                      v-if="isAdminAuthenticated && props.row.parent_product_id === null && productImagePathsFromRow(props.row).length"
+                      class="q-mt-xs column q-gutter-xs"
+                    >
+                      <div
+                        v-for="(imagePath, index) in productImagePathsFromRow(props.row)"
+                        :key="imagePath"
+                        class="row items-center justify-between image-row"
+                      >
+                        <span class="text-caption text-grey-8">Slika {{ index + 1 }}</span>
+                        <q-btn
+                          size="sm"
+                          color="negative"
+                          flat
+                          dense
+                          label="Obrisi"
+                          :disable="isLoading"
+                          @click.stop="deleteAdminSingleProductImage(props.row.id, imagePath)"
+                        />
+                      </div>
                     </div>
                     <div v-else-if="!props.row.slika_rel_path" class="product-image-placeholder text-grey-6 text-caption">
                       Nema slike
@@ -234,7 +255,7 @@
             <q-tr :props="props">
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
                 <template v-if="col.name === 'actions'">
-                  <div class="row q-gutter-xs">
+                  <div class="row q-gutter-xs table-actions">
                     <q-btn
                       size="sm"
                       color="secondary"
@@ -263,42 +284,18 @@
       </q-card-section>
     </q-card>
 
-    <q-dialog v-model="isImagePreviewOpen" maximized>
-      <q-card class="image-preview-card bg-black text-white" @click="isImagePreviewOpen = false">
-        <q-card-section class="row items-center justify-between q-py-sm">
-          <div class="text-subtitle1 ellipsis">{{ imagePreviewAlt }}</div>
-          <q-btn
-            flat
-            round
-            dense
-            icon="close"
-            color="white"
-            @click.stop="isImagePreviewOpen = false"
-          />
-        </q-card-section>
-        <q-separator dark />
-        <q-card-section class="image-preview-body" @click.stop>
-          <div
-            v-if="imagePreviewPaths.length > 1"
-            class="row items-center justify-center q-gutter-sm q-mb-sm full-width"
-          >
-            <q-btn flat round dense icon="chevron_left" color="white" @click="stepImagePreview(-1)" />
-            <span class="text-caption">{{ imagePreviewIndex + 1 }} / {{ imagePreviewPaths.length }}</span>
-            <q-btn flat round dense icon="chevron_right" color="white" @click="stepImagePreview(1)" />
-          </div>
-          <img
-            v-if="imagePreviewSrc"
-            class="image-preview-full"
-            :src="imagePreviewSrc"
-            :alt="imagePreviewAlt"
-          />
-        </q-card-section>
-      </q-card>
-    </q-dialog>
+    <vue-easy-lightbox
+      :visible="isImagePreviewOpen"
+      :imgs="imagePreviewUrls"
+      :index="imagePreviewIndex"
+      :title="imagePreviewAlt"
+      @hide="isImagePreviewOpen = false"
+    />
   </q-page>
 </template>
 
 <script setup>
+import VueEasyLightbox from 'vue-easy-lightbox'
 import { useProductsCatalog } from 'src/composables/useProductsCatalog'
 
 const {
@@ -320,8 +317,7 @@ const {
   isSuperAdmin,
   activeViewMode,
   isImagePreviewOpen,
-  imagePreviewSrc,
-  imagePreviewPaths,
+  imagePreviewUrls,
   imagePreviewIndex,
   imagePreviewAlt,
   stockColumns,
@@ -337,9 +333,9 @@ const {
   productImageSrc,
   productImagePathsFromRow,
   openProductImagePreview,
-  stepImagePreview,
   onAdminProductImageSelected,
   deleteAdminProductImages,
+  deleteAdminSingleProductImage,
   loadProducts,
   saveProductPrice,
   signInAdmin,
@@ -384,7 +380,12 @@ async function handleAdminSignIn() {
 
 .products-table {
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.products-table :deep(.q-table) {
+  min-width: 960px;
 }
 
 .products-table :deep(.q-table thead tr) {
@@ -477,28 +478,23 @@ async function handleAdminSignIn() {
   box-shadow: 0 0 0 2px rgba(123, 91, 199, 0.15);
 }
 
-.image-preview-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.image-preview-body {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.image-preview-full {
-  max-width: 100%;
-  max-height: calc(100vh - 120px);
-  object-fit: contain;
-}
-
 .product-image-placeholder {
   padding: 8px 4px;
   text-align: center;
+}
+
+.image-row {
+  border: 1px solid #d6d6d6;
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: #fafafa;
+}
+
+@media (min-width: 1440px) {
+  .catalog-page {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
 }
 
 @media (max-width: 900px) {
@@ -513,6 +509,43 @@ async function handleAdminSignIn() {
     transform: none;
     text-align: center;
     margin-bottom: 6px;
+  }
+
+  .products-table :deep(.q-table) {
+    min-width: 780px;
+  }
+}
+
+@media (max-width: 600px) {
+  .products-table :deep(.q-table) {
+    min-width: 700px;
+  }
+
+  .products-table :deep(td),
+  .products-table :deep(th) {
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 6px 8px;
+  }
+
+  .table-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .table-actions :deep(.q-btn) {
+    width: 100%;
+  }
+
+  .table-editor-actions {
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 170px;
+  }
+
+  .table-editor-actions :deep(.q-btn) {
+    width: 100%;
   }
 }
 </style>

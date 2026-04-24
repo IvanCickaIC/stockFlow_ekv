@@ -4,6 +4,7 @@ const {
   deleteSoldProductBySaleId,
   deleteProductById,
   deleteProductImagesByProductId,
+  deleteSingleProductImageByProductId,
   getAdminRole,
   listProducts,
   listSoldProducts,
@@ -33,6 +34,7 @@ productsRouter.put(
   updateProductImageById
 );
 productsRouter.delete("/:productId/images", requireAdminAuth, deleteProductImagesByProductId);
+productsRouter.delete("/:productId/image", requireAdminAuth, deleteSingleProductImageByProductId);
 productsRouter.put("/:productId/price", requireAdminAuth, updateProductPriceById);
 productsRouter.post("/:productId/sell", requireAdminAuth, sellProductById);
 productsRouter.post("/:productId/merge-with-previous-main", requireAdminAuth, mergeProductToPreviousMain);

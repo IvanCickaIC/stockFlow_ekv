@@ -185,6 +185,11 @@ Admin role info (admin)
 - brise sve slike tog proizvoda iz `product_images` i pokusava da obrise odgovarajuce fajlove iz `IMAGE_DB_BASE_PATH`
 - endpoint vazi samo za glavni proizvod (`parent_product_id IS NULL`)
 
+7.1 Brisanje jedne slike proizvoda (admin)
+- `DELETE /api/products/:productId/image?imagePath=<apsolutna-putanja-iz-baze>`
+- brise samo jednu sliku koja pripada tom proizvodu i pokusava da obrise odgovarajuci fajl iz `IMAGE_DB_BASE_PATH`
+- endpoint vazi samo za glavni proizvod (`parent_product_id IS NULL`)
+
 8. Brisanje proizvoda (admin)
 - `DELETE /api/products/:productId`
 - pre `DELETE` iz baze citaju se putanje iz `product_images`; nakon brisanja proizvoda (CASCADE brise redove u `product_images` i `product_sales`) obrisu se fajlovi slika sa diska

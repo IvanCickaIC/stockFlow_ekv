@@ -12,8 +12,10 @@ const {
 } = require("../db/queries/products.queries");
 const {
   buildSelectProductImagePathsByProductIds,
+  DELETE_PRODUCT_IMAGE_BY_PRODUCT_ID_AND_PATH,
   DELETE_PRODUCT_IMAGES_BY_PRODUCT_ID,
   INSERT_PRODUCT_IMAGE,
+  SELECT_PRODUCT_IMAGE_PATH_BY_PRODUCT_ID_AND_PATH,
   SELECT_PRODUCT_IMAGE_PATHS
 } = require("../db/queries/product-images.queries");
 const {
@@ -321,6 +323,31 @@ async function deleteProductImagesByProductId(productId) {
   }
 }
 
+async function deleteSingleProductImageByProductIdAndPath(productId, imagePath) {
+  const connection = await dbPool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(SELECT_PRODUCT_IMAGE_PATH_BY_PRODUCT_ID_AND_PATH, [
+      productId,
+      imagePath
+    ]);
+    if (rows.length === 0) {
+      await connection.rollback();
+      return { status: "image_not_found" };
+    }
+
+    await connection.execute(DELETE_PRODUCT_IMAGE_BY_PRODUCT_ID_AND_PATH, [productId, imagePath]);
+    await connection.commit();
+    return { status: "ok", productId, path: String(rows[0].path) };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function deleteSoldSaleProductsAndCleanup(saleId) {
   const connection = await dbPool.getConnection();
 
@@ -396,5 +423,6 @@ module.exports = {
   insertProductImageAndSyncPrimary,
   deleteProductById,
   deleteProductImagesByProductId,
+  deleteSingleProductImageByProductIdAndPath,
   deleteSoldSaleProductsAndCleanup
 };

@@ -1,5 +1,5 @@
 <template>
-  <q-page class="q-pa-md">
+  <q-page class="q-pa-md catalog-page">
     <q-card flat bordered>
       <q-card-section>
         <div class="products-header q-mb-md">
@@ -60,43 +60,19 @@
       </q-card-section>
     </q-card>
 
-    <q-dialog v-model="isImagePreviewOpen" maximized>
-      <q-card class="image-preview-card bg-black text-white" @click="isImagePreviewOpen = false">
-        <q-card-section class="row items-center justify-between q-py-sm">
-          <div class="text-subtitle1 ellipsis">{{ imagePreviewAlt }}</div>
-          <q-btn
-            flat
-            round
-            dense
-            icon="close"
-            color="white"
-            @click.stop="isImagePreviewOpen = false"
-          />
-        </q-card-section>
-        <q-separator dark />
-        <q-card-section class="image-preview-body" @click.stop>
-          <div
-            v-if="imagePreviewPaths.length > 1"
-            class="row items-center justify-center q-gutter-sm q-mb-sm full-width"
-          >
-            <q-btn flat round dense icon="chevron_left" color="white" @click="stepImagePreview(-1)" />
-            <span class="text-caption">{{ imagePreviewIndex + 1 }} / {{ imagePreviewPaths.length }}</span>
-            <q-btn flat round dense icon="chevron_right" color="white" @click="stepImagePreview(1)" />
-          </div>
-          <img
-            v-if="imagePreviewSrc"
-            class="image-preview-full"
-            :src="imagePreviewSrc"
-            :alt="imagePreviewAlt"
-          />
-        </q-card-section>
-      </q-card>
-    </q-dialog>
+    <vue-easy-lightbox
+      :visible="isImagePreviewOpen"
+      :imgs="imagePreviewUrls"
+      :index="imagePreviewIndex"
+      :title="imagePreviewAlt"
+      @hide="isImagePreviewOpen = false"
+    />
   </q-page>
 </template>
 
 <script setup>
 import { onMounted } from 'vue'
+import VueEasyLightbox from 'vue-easy-lightbox'
 import { useProductsCatalog } from 'src/composables/useProductsCatalog'
 
 const {
@@ -104,8 +80,7 @@ const {
   errorMessage,
   filter,
   isImagePreviewOpen,
-  imagePreviewSrc,
-  imagePreviewPaths,
+  imagePreviewUrls,
   imagePreviewIndex,
   imagePreviewAlt,
   stockColumns,
@@ -114,7 +89,6 @@ const {
   productImageSrc,
   productImagePathsFromRow,
   openProductImagePreview,
-  stepImagePreview,
   loadProducts,
 } = useProductsCatalog()
 
@@ -146,7 +120,12 @@ onMounted(loadProducts)
 
 .products-table {
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.products-table :deep(.q-table) {
+  min-width: 780px;
 }
 
 .products-table :deep(.q-table thead tr) {
@@ -193,23 +172,11 @@ onMounted(loadProducts)
   text-align: center;
 }
 
-.image-preview-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.image-preview-body {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.image-preview-full {
-  max-width: 100%;
-  max-height: calc(100vh - 120px);
-  object-fit: contain;
+@media (min-width: 1440px) {
+  .catalog-page {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
 }
 
 @media (max-width: 900px) {
@@ -224,6 +191,19 @@ onMounted(loadProducts)
     transform: none;
     text-align: center;
     margin-bottom: 6px;
+  }
+
+  .products-table :deep(.q-table) {
+    min-width: 700px;
+  }
+}
+
+@media (max-width: 600px) {
+  .products-table :deep(td),
+  .products-table :deep(th) {
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 6px 8px;
   }
 }
 </style>

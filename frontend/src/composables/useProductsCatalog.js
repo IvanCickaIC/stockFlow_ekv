@@ -41,12 +41,9 @@ export function useProductsCatalog() {
     return '/uploads/product-images/' + encodeURIComponent(name)
   }
 
-  const imagePreviewSrc = computed(() => {
-    const paths = imagePreviewPaths.value
-    const idx = imagePreviewIndex.value
-    const name = Array.isArray(paths) && paths.length ? paths[idx] || paths[0] : ''
-    return productImageSrc(name)
-  })
+  const imagePreviewUrls = computed(() =>
+    imagePreviewPaths.value.map((path) => productImageSrc(path)).filter(Boolean),
+  )
 
   const baseStockColumns = [
     {
@@ -318,16 +315,6 @@ export function useProductsCatalog() {
     isImagePreviewOpen.value = true
   }
 
-  function stepImagePreview(delta) {
-    const paths = imagePreviewPaths.value
-    if (!Array.isArray(paths) || paths.length < 2) {
-      return
-    }
-
-    const n = paths.length
-    imagePreviewIndex.value = (imagePreviewIndex.value + delta + n) % n
-  }
-
   async function onAdminProductImageSelected(productId, file) {
     if (!file || !isAdminAuthenticated.value) {
       return
@@ -378,6 +365,41 @@ export function useProductsCatalog() {
       await loadProducts()
     } catch (error) {
       importMessage.value = 'Neuspesno brisanje slika: ' + error.message
+    }
+  }
+
+  async function deleteAdminSingleProductImage(productId, imagePath) {
+    if (!isAdminAuthenticated.value) {
+      return
+    }
+
+    const normalizedPath = String(imagePath || '').trim()
+    if (!normalizedPath) {
+      return
+    }
+
+    importMessage.value = ''
+
+    try {
+      const response = await fetch(
+        '/api/products/' +
+          encodeURIComponent(productId) +
+          '/image?imagePath=' +
+          encodeURIComponent(normalizedPath),
+        {
+          method: 'DELETE',
+          headers: getAdminHeaders(),
+        },
+      )
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(data?.message || 'HTTP ' + response.status)
+      }
+
+      importMessage.value = 'Slika je obrisana.'
+      await loadProducts()
+    } catch (error) {
+      importMessage.value = 'Neuspesno brisanje slike: ' + error.message
     }
   }
 
@@ -691,7 +713,7 @@ export function useProductsCatalog() {
     isSuperAdmin,
     activeViewMode,
     isImagePreviewOpen,
-    imagePreviewSrc,
+    imagePreviewUrls,
     imagePreviewPaths,
     imagePreviewIndex,
     imagePreviewAlt,
@@ -710,9 +732,9 @@ export function useProductsCatalog() {
     productImageSrc,
     productImagePathsFromRow,
     openProductImagePreview,
-    stepImagePreview,
     onAdminProductImageSelected,
     deleteAdminProductImages,
+    deleteAdminSingleProductImage,
     loadProducts,
     saveProductPrice,
     getAdminHeaders,

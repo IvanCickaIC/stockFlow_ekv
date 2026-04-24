@@ -6,6 +6,7 @@ const { detectImageFormat } = require("../utils/detect-image-format");
 const {
   deleteSoldSaleProductsAndCleanup,
   deleteProductImagesByProductId,
+  deleteSingleProductImageByProductIdAndPath,
   deleteProductById,
   getProductForImageUpdate,
   insertProductImageAndSyncPrimary,
@@ -218,6 +219,38 @@ async function deleteProductImagesWithFiles(payload) {
   };
 }
 
+async function deleteSingleProductImageWithFile(payload) {
+  const row = await getProductForImageUpdate(payload.productId);
+  if (!row) {
+    const error = new Error("Product not found");
+    error.code = "PRODUCT_NOT_FOUND";
+    throw error;
+  }
+
+  if (row.parent_product_id !== null) {
+    const error = new Error("Images can only be deleted on main products");
+    error.code = "PRODUCT_NOT_MAIN";
+    throw error;
+  }
+
+  const result = await deleteSingleProductImageByProductIdAndPath(payload.productId, payload.imagePath);
+  if (result.status === "image_not_found") {
+    const error = new Error("Image not found on product");
+    error.code = "IMAGE_NOT_FOUND";
+    throw error;
+  }
+
+  const storageDir = config.productImages.storageDir;
+  const absPath = path.join(storageDir, path.basename(String(result.path)));
+  await fs.unlink(absPath).catch(() => {});
+
+  return {
+    status: "ok",
+    productId: payload.productId,
+    deletedImage: result.path
+  };
+}
+
 async function deleteSoldSaleProductsWithFiles(payload) {
   const result = await deleteSoldSaleProductsAndCleanup(payload.saleId);
 
@@ -251,5 +284,6 @@ module.exports = {
   setProductImageFromBuffer,
   deleteProductWithFiles,
   deleteProductImagesWithFiles,
+  deleteSingleProductImageWithFile,
   deleteSoldSaleProductsWithFiles
 };
