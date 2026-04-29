@@ -62,7 +62,7 @@ function readNumber(key, fallback) {
 }
 
 
-const productImagesBasePath = readString("IMAGE_DB_BASE_PATH", "/mnt/Slike/lager");
+const productImagesBasePath = readString("IMAGE_DB_BASE_PATH");
 
 const config = {
   port: readNumber("PORT", 3000),

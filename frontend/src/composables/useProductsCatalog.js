@@ -1,6 +1,27 @@
 import { computed, ref } from 'vue'
 
 export function useProductsCatalog() {
+  const backendBaseUrl = String(import.meta.env.VITE_BACKEND_BASE_URL || '')
+    .trim()
+    .replace(/\/+$/, '')
+
+  function withBase(baseUrl, resourcePath) {
+    const normalizedPath = String(resourcePath || '')
+    if (!baseUrl) {
+      return normalizedPath
+    }
+
+    return normalizedPath.startsWith('/') ? baseUrl + normalizedPath : baseUrl + '/' + normalizedPath
+  }
+
+  function apiUrl(resourcePath) {
+    // In development we keep relative paths so Quasar dev proxy works as before.
+    if (import.meta.env.DEV) {
+      return String(resourcePath || '')
+    }
+    return withBase(backendBaseUrl, resourcePath)
+  }
+
   const isLoading = ref(false)
   const errorMessage = ref('')
   const products = ref([])
@@ -38,7 +59,7 @@ export function useProductsCatalog() {
       return ''
     }
 
-    return '/uploads/product-images/' + encodeURIComponent(name)
+    return apiUrl('/uploads/product-images/' + encodeURIComponent(name))
   }
 
   const imagePreviewUrls = computed(() =>
@@ -324,7 +345,7 @@ export function useProductsCatalog() {
 
     try {
       const buffer = await file.arrayBuffer()
-      const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/image', {
+      const response = await fetch(apiUrl('/api/products/' + encodeURIComponent(productId) + '/image'), {
         method: 'PUT',
         headers: {
           'Content-Type': file.type || 'application/octet-stream',
@@ -352,7 +373,7 @@ export function useProductsCatalog() {
     importMessage.value = ''
 
     try {
-      const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/images', {
+      const response = await fetch(apiUrl('/api/products/' + encodeURIComponent(productId) + '/images'), {
         method: 'DELETE',
         headers: getAdminHeaders(),
       })
@@ -382,10 +403,12 @@ export function useProductsCatalog() {
 
     try {
       const response = await fetch(
-        '/api/products/' +
-          encodeURIComponent(productId) +
-          '/image?imagePath=' +
-          encodeURIComponent(normalizedPath),
+        apiUrl(
+          '/api/products/' +
+            encodeURIComponent(productId) +
+            '/image?imagePath=' +
+            encodeURIComponent(normalizedPath),
+        ),
         {
           method: 'DELETE',
           headers: getAdminHeaders(),
@@ -413,7 +436,7 @@ export function useProductsCatalog() {
     errorMessage.value = ''
 
     try {
-      const response = await fetch('/api/products?limit=1000')
+      const response = await fetch(apiUrl('/api/products?limit=1000'))
       if (!response.ok) {
         throw new Error('HTTP ' + response.status)
       }
@@ -448,7 +471,7 @@ export function useProductsCatalog() {
 
     importMessage.value = ''
     try {
-      const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/price', {
+      const response = await fetch(apiUrl('/api/products/' + encodeURIComponent(productId) + '/price'), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -487,7 +510,7 @@ export function useProductsCatalog() {
     adminMessage.value = ''
 
     try {
-      const response = await fetch('/api/products/sales?limit=1', {
+      const response = await fetch(apiUrl('/api/products/sales?limit=1'), {
         headers: { 'x-admin-password': normalizedPassword },
       })
 
@@ -498,7 +521,7 @@ export function useProductsCatalog() {
       adminPassword.value = normalizedPassword
       isAdminAuthenticated.value = true
       adminRole.value = null
-      const roleResponse = await fetch('/api/products/admin-role', {
+      const roleResponse = await fetch(apiUrl('/api/products/admin-role'), {
         headers: { 'x-admin-password': normalizedPassword },
       }).catch(() => null)
       if (roleResponse && roleResponse.ok) {
@@ -551,7 +574,7 @@ export function useProductsCatalog() {
     importMessage.value = ''
 
     try {
-      const response = await fetch('/api/web-id/import/' + encodeURIComponent(normalizedWebId), {
+      const response = await fetch(apiUrl('/api/web-id/import/' + encodeURIComponent(normalizedWebId)), {
         method: 'POST',
         headers: getAdminHeaders(),
       })
@@ -585,7 +608,7 @@ export function useProductsCatalog() {
     importMessage.value = ''
 
     try {
-      const response = await fetch('/api/products/' + encodeURIComponent(productId) + '/sell', {
+      const response = await fetch(apiUrl('/api/products/' + encodeURIComponent(productId) + '/sell'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -618,7 +641,7 @@ export function useProductsCatalog() {
     salesErrorMessage.value = ''
 
     try {
-      const response = await fetch('/api/products/sales?limit=1000', {
+      const response = await fetch(apiUrl('/api/products/sales?limit=1000'), {
         headers: getAdminHeaders(),
       })
       if (!response.ok) {
@@ -643,7 +666,7 @@ export function useProductsCatalog() {
     salesErrorMessage.value = ''
 
     try {
-      const response = await fetch('/api/products/sales/' + encodeURIComponent(saleId) + '/return', {
+      const response = await fetch(apiUrl('/api/products/sales/' + encodeURIComponent(saleId) + '/return'), {
         method: 'POST',
         headers: getAdminHeaders(),
       })
@@ -674,7 +697,7 @@ export function useProductsCatalog() {
     salesErrorMessage.value = ''
 
     try {
-      const response = await fetch('/api/products/sales/' + encodeURIComponent(saleId), {
+      const response = await fetch(apiUrl('/api/products/sales/' + encodeURIComponent(saleId)), {
         method: 'DELETE',
         headers: getAdminHeaders(),
       })

@@ -87,3 +87,14 @@ U `frontend/quasar.config.js` postoje proxy pravila:
 - `/uploads` -> backend
 
 To omogucava da frontend u dev rezimu radi bez menjanja URL-ova u komponenti.
+
+## Port i razdvojeni deploy
+
+- Dev frontend port je konfigurabilan kroz `FRONTEND_PORT` (default `9000`).
+- Dev proxy target je konfigurabilan kroz `BACKEND_BASE_URL` (default `http://localhost:3001`).
+- `quasar.config.js` eksplicitno ucitava `.env.development` / `.env.production` u `process.env`, pa `FRONTEND_PORT` i `BACKEND_BASE_URL` rade direktno iz env fajla.
+- U development modu frontend koristi relativne putanje (`/api`, `/uploads`) kao i ranije.
+- U production buildu frontend koristi `VITE_BACKEND_BASE_URL` za `/api` i `/uploads`.
+- Preporucene env datoteke:
+  - `frontend/.env.development`
+  - `frontend/.env.production`

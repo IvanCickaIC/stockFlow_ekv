@@ -2,8 +2,16 @@
 // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file
 
 import { defineConfig } from '#q-app/wrappers'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { loadEnv } from 'vite'
 
-export default defineConfig((/* ctx */) => {
+export default defineConfig((ctx) => {
+  const appDir = dirname(fileURLToPath(import.meta.url))
+  Object.assign(process.env, loadEnv(ctx.dev ? 'development' : 'production', appDir, ''))
+  const frontendPort = Number(process.env.FRONTEND_PORT)
+  const backendBaseUrl = (process.env.BACKEND_BASE_URL)
+
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
     // preFetch: true,
@@ -73,13 +81,14 @@ export default defineConfig((/* ctx */) => {
     // Full list of options: https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#devserver
     devServer: {
       host: '0.0.0.0',
+      port: frontendPort,
       proxy: {
         '/api': {
-          target: 'http://localhost:3001',
+          target: backendBaseUrl,
           changeOrigin: true,
         },
         '/uploads': {
-          target: 'http://localhost:3001',
+          target: backendBaseUrl,
           changeOrigin: true,
         },
       },
